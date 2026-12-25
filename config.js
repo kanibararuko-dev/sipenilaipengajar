@@ -7,7 +7,7 @@ const APP_CONFIG = {
   APP_NAME: "SIPENILAI",
   APP_VERSION: "1.1.0",
   // Ganti URL di bawah ini dengan URL hasil Deploy Web App dari Google Apps Script (kode.gs)
-  API_URL: "https://script.google.com/macros/s/GANTI_DENGAN_DEPLOYMENT_ID_ANDA/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec",
 
   // Timeout request (ms) — diperpanjang untuk jaringan pedalaman yang lambat
   REQUEST_TIMEOUT: 25000,
