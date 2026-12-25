@@ -1,7 +1,6 @@
 /**
  * api.js
  * Layer Komunikasi Frontend <-> Google Apps Script (kode.gs)
- * Aplikasi SIPENILAI
  */
 
 const SipenilaiAPI = (() => {
@@ -22,13 +21,13 @@ const SipenilaiAPI = (() => {
     localStorage.removeItem(APP_CONFIG.STORAGE_KEYS.SESSION);
   }
 
-  /**
-   * Helper: request POST ke Google Apps Script Web App
-   * Menggunakan Content-Type: text/plain;charset=utf-8 untuk menghindari CORS preflight di GAS
-   */
   async function request(action, payload = {}, options = {}) {
     const { requireAuth = true, timeout = APP_CONFIG.REQUEST_TIMEOUT } = options;
     const session = getSession();
+
+    if (!APP_CONFIG.API_URL || !APP_CONFIG.API_URL.startsWith("https://script.google.com/macros/s/")) {
+      throw new Error("API_URL belum valid. Periksa config.js.");
+    }
 
     if (requireAuth && !session?.token) {
       throw new Error("Sesi habis atau Anda belum login. Silakan login kembali.");
@@ -72,9 +71,6 @@ const SipenilaiAPI = (() => {
     }
   }
 
-  // ==============================
-  // MODUL 1: AUTENTIKASI
-  // ==============================
   async function login(username, password) {
     const data = await request("auth.login", { username, password }, { requireAuth: false });
     setSession(data);
@@ -90,18 +86,12 @@ const SipenilaiAPI = (() => {
     clearSession();
   }
 
-  // ==============================
-  // MODUL 1B: KELOLA AKUN (KHUSUS ADMIN)
-  // ==============================
   const users = {
     list: () => request("users.list"),
-    save: (item) => request("users.save", item), // { user_id?, username, password?, name, role, school_id, active }
+    save: (item) => request("users.save", item),
     remove: (user_id) => request("users.delete", { user_id })
   };
 
-  // ==============================
-  // MODUL 2: MASTER SEKOLAH, ROMBEL, SISWA
-  // ==============================
   const sekolah = {
     list: () => request("sekolah.list"),
     save: (item) => request("sekolah.save", item),
@@ -121,9 +111,6 @@ const SipenilaiAPI = (() => {
     remove: (siswa_id) => request("siswa.delete", { siswa_id })
   };
 
-  // ==============================
-  // MODUL 3: PERENCANAAN (ADMIN)
-  // ==============================
   const kalender = {
     list: (filter = {}) => request("kalender.list", filter),
     save: (item) => request("kalender.save", item)
@@ -138,12 +125,9 @@ const SipenilaiAPI = (() => {
   const protaProsem = {
     list: (filter = {}) => request("prota.list", filter),
     generate: (params) => request("prota.generate", params),
-    syncToBankMapel: (params) => request("prota.syncToBank", params)
+    syncToBank: (params) => request("prota.syncToBank", params)
   };
 
-  // ==============================
-  // MODUL 4: BANK_DATA_MAPEL & DATA_MAPEL
-  // ==============================
   const bankDataMapel = {
     list: (filter = {}) => request("bankMapel.list", filter)
   };
@@ -153,9 +137,6 @@ const SipenilaiAPI = (() => {
     toggleMapelDanTP: (payload) => request("dataMapel.saveSelection", payload)
   };
 
-  // ==============================
-  // MODUL 5: RANTAI PENILAIAN (GURU)
-  // ==============================
   const asesmenAwal = {
     list: (filter = {}) => request("asesmenAwal.list", filter),
     saveBatch: (payload) => request("asesmenAwal.saveBatch", payload),
