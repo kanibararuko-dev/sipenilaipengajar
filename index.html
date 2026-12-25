@@ -1629,27 +1629,65 @@
 
         try {
           SipenilaiAPI.clearCache();
-
-          const sekolahData = await SipenilaiAPI.sekolah.list();
-          state.sekolah = Array.isArray(sekolahData) ? sekolahData : state.sekolah;
-          populateSekolahSelect();
-
-          const ctx = getCtx();
+          const prevCtx = getCtx();
           const isAdmin = currentUser?.role === APP_CONFIG.ROLES.ADMIN;
 
-          state.siswa = (await SipenilaiAPI.siswa.list({ school_id: ctx.school_id })) || [];
-          state.kalender = (await SipenilaiAPI.kalender.list({ school_id: ctx.school_id, semester: ctx.semester })) || [];
-          state.prota = (await SipenilaiAPI.protaProsem.list({ school_id: ctx.school_id })) || [];
-          state.bankMapel = (await SipenilaiAPI.bankDataMapel.list({ school_id: ctx.school_id })) || [];
+          let boot = null;
+          if (typeof SipenilaiAPI.bootstrap === "function") {
+            try {
+              boot = await SipenilaiAPI.bootstrap({
+                school_id: prevCtx.school_id,
+                semester: prevCtx.semester
+              });
+            } catch (e) {
+              if (e && e.isAuthError) throw e;
+              boot = null;
+            }
+          }
 
-          const dataMapel = (await SipenilaiAPI.dataMapel.list({ school_id: ctx.school_id })) || [];
-          const awal = (await SipenilaiAPI.asesmenAwal.list({ school_id: ctx.school_id })) || [];
-          const ph = (await SipenilaiAPI.penilaianHarian.list({ school_id: ctx.school_id })) || [];
-          const sts = (await SipenilaiAPI.sts.list({ school_id: ctx.school_id })) || [];
-          const asas = (await SipenilaiAPI.asas.list({ school_id: ctx.school_id })) || [];
+          let dataMapel = [];
+          let awal = [];
+          let ph = [];
+          let sts = [];
+          let asas = [];
 
-          if (isAdmin) {
-            state.users = (await SipenilaiAPI.users.list()) || [];
+          if (boot && typeof boot === "object") {
+            state.sekolah = Array.isArray(boot.sekolah) ? boot.sekolah : state.sekolah;
+            populateSekolahSelect();
+
+            state.siswa = Array.isArray(boot.siswa) ? boot.siswa : [];
+            state.kalender = Array.isArray(boot.kalender) ? boot.kalender : [];
+            state.prota = Array.isArray(boot.prota) ? boot.prota : [];
+            state.bankMapel = Array.isArray(boot.bankMapel) ? boot.bankMapel : [];
+            if (isAdmin) {
+              state.users = Array.isArray(boot.users) ? boot.users : [];
+            }
+
+            dataMapel = Array.isArray(boot.dataMapel) ? boot.dataMapel : [];
+            awal = Array.isArray(boot.asesmenAwal) ? boot.asesmenAwal : [];
+            ph = Array.isArray(boot.ph) ? boot.ph : [];
+            sts = Array.isArray(boot.sts) ? boot.sts : [];
+            asas = Array.isArray(boot.asas) ? boot.asas : [];
+          } else {
+            const sekolahData = await SipenilaiAPI.sekolah.list();
+            state.sekolah = Array.isArray(sekolahData) ? sekolahData : state.sekolah;
+            populateSekolahSelect();
+
+            const ctx = getCtx();
+            state.siswa = (await SipenilaiAPI.siswa.list({ school_id: ctx.school_id })) || [];
+            state.kalender = (await SipenilaiAPI.kalender.list({ school_id: ctx.school_id, semester: ctx.semester })) || [];
+            state.prota = (await SipenilaiAPI.protaProsem.list({ school_id: ctx.school_id })) || [];
+            state.bankMapel = (await SipenilaiAPI.bankDataMapel.list({ school_id: ctx.school_id })) || [];
+
+            dataMapel = (await SipenilaiAPI.dataMapel.list({ school_id: ctx.school_id })) || [];
+            awal = (await SipenilaiAPI.asesmenAwal.list({ school_id: ctx.school_id })) || [];
+            ph = (await SipenilaiAPI.penilaianHarian.list({ school_id: ctx.school_id })) || [];
+            sts = (await SipenilaiAPI.sts.list({ school_id: ctx.school_id })) || [];
+            asas = (await SipenilaiAPI.asas.list({ school_id: ctx.school_id })) || [];
+
+            if (isAdmin) {
+              state.users = (await SipenilaiAPI.users.list()) || [];
+            }
           }
 
           const ids = new Set();
@@ -1783,7 +1821,7 @@
         if (document.visibilityState === "visible" && currentUser && autoSyncEnabled && !isUserTyping()) {
           loadAllData(true).catch(() => {});
         }
-      }, APP_CONFIG.AUTO_SYNC_INTERVAL_MS || 30000);
+      }, APP_CONFIG.AUTO_SYNC_INTERVAL_MS || 120000);
 
       document.getElementById("userForm").addEventListener("submit", async (e) => {
         e.preventDefault();
