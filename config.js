@@ -23,7 +23,7 @@ function resolveApiUrl() {
 
 const APP_CONFIG = {
   APP_NAME: "SIPENILAI",
-  APP_VERSION: "1.2.0",
+  APP_VERSION: "1.3.0",
   API_URL: resolveApiUrl(),
 
   REQUEST_TIMEOUT: 25000,
