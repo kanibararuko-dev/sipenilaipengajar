@@ -3,7 +3,7 @@
  * Konfigurasi Global Aplikasi SIPENILAI (Multi-Sekolah & Multi-Jenjang SD-SMA)
  */
 
-const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMwMv2jzaALoebWYvWGM_pjkISRFXd7mNi/exec";
+const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec";
 
 function resolveApiUrl() {
   try {
