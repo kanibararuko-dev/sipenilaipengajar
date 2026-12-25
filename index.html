@@ -972,6 +972,7 @@
           document.getElementById("modeBadge").textContent = `Terhubung • Sync ${jam}`;
         } catch (err) {
           if (!silent) toast("Gagal memuat data dari server: " + err.message);
+          throw err;
         } finally {
           isSyncing = false;
         }
@@ -1184,6 +1185,34 @@
         document.getElementById("raporTableBody").innerHTML = raporRows.join("") || `<tr><td colspan="7" class="muted">Belum ada data rapor.</td></tr>`;
       }
 
+      async function restoreSession() {
+        const saved = SipenilaiAPI.getSession();
+        if (!saved || !saved.token) return;
+
+        currentUser = {
+          user_id: saved.user_id || "",
+          username: saved.username || "",
+          name: saved.name || saved.username || "User",
+          role: saved.role || APP_CONFIG.ROLES.GURU,
+          school_id: saved.school_id || "ALL"
+        };
+
+        document.getElementById("loginView").classList.add("hidden");
+        document.getElementById("appShell").classList.remove("hidden");
+        populateKelasOptions();
+        applyRoleUI();
+
+        try {
+          await loadAllData(true);
+        } catch (err) {
+          SipenilaiAPI.clearSession();
+          currentUser = null;
+          document.getElementById("appShell").classList.add("hidden");
+          document.getElementById("loginView").classList.remove("hidden");
+          showLoginError("Sesi berakhir, silakan login kembali.");
+        }
+      }
+
       // Login
       document.getElementById("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -1231,16 +1260,15 @@
       document.getElementById("btnRefreshAll").addEventListener("click", () => loadAllData(false));
       document.getElementById("btnResetUserForm").addEventListener("click", resetUserForm);
 
-      // Auto-sync saat kembali ke tab & polling berkala
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible" && currentUser && autoSyncEnabled && !isUserTyping()) {
-          loadAllData(true);
+          loadAllData(true).catch(() => {});
         }
       });
 
       setInterval(() => {
         if (document.visibilityState === "visible" && currentUser && autoSyncEnabled && !isUserTyping()) {
-          loadAllData(true);
+          loadAllData(true).catch(() => {});
         }
       }, APP_CONFIG.AUTO_SYNC_INTERVAL_MS || 30000);
 
@@ -1282,7 +1310,7 @@
       ["ctxSekolah", "ctxJenjang", "ctxKelas", "ctxRombel", "ctxSemester"].forEach(id => {
         document.getElementById(id).addEventListener("change", () => {
           populateKelasOptions();
-          loadAllData();
+          loadAllData().catch(() => {});
         });
       });
 
@@ -1474,6 +1502,8 @@
           toast("Gagal simpan ASAS: " + err.message);
         }
       });
+
+      restoreSession();
     })();
   </script>
 </body>
