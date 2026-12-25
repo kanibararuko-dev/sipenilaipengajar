@@ -1,6 +1,6 @@
 /**
  * api.js
- * Layer Komunikasi Frontend <-> Google Apps Script (kode.gs)
+ * Layer Komunikasi Frontend <-> Google Apps Script (Kode.gs)
  * Aplikasi SIPENILAI
  */
 
@@ -15,6 +15,7 @@ const SipenilaiAPI = (() => {
   }
 
   function setSession(sessionData) {
+    if (!sessionData || !sessionData.token) return;
     localStorage.setItem(APP_CONFIG.STORAGE_KEYS.SESSION, JSON.stringify(sessionData));
   }
 
@@ -40,8 +41,37 @@ const SipenilaiAPI = (() => {
     }
   }
 
+  function clearCache(prefix = "") {
+    try {
+      const fullPrefix = APP_CONFIG.STORAGE_KEYS.CACHE_PREFIX + prefix;
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(fullPrefix)) keys.push(k);
+      }
+      keys.forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+  }
+
+  function isExplicitAuthErrorMessage(msg) {
+    const m = String(msg || "").toLowerCase();
+    return (
+      m.includes("sesi tidak valid") ||
+      m.includes("sesi telah berakhir") ||
+      m.includes("token sesi tidak ditemukan") ||
+      m.includes("sudah logout") ||
+      m.includes("silakan login")
+    );
+  }
+
   async function request(action, payload = {}, options = {}) {
-    const { requireAuth = true, timeout = APP_CONFIG.REQUEST_TIMEOUT, cacheKey = "" } = options;
+    const {
+      requireAuth = true,
+      timeout = APP_CONFIG.REQUEST_TIMEOUT,
+      cacheKey = "",
+      useCacheOnError = false
+    } = options;
+
     const session = getSession();
 
     if (!APP_CONFIG.API_URL || !APP_CONFIG.API_URL.startsWith("https://script.google.com/macros/s/")) {
@@ -49,7 +79,9 @@ const SipenilaiAPI = (() => {
     }
 
     if (requireAuth && !session?.token) {
-      throw new Error("Sesi habis atau Anda belum login. Silakan login kembali.");
+      const err = new Error("Sesi tidak ditemukan. Silakan login kembali.");
+      err.isAuthError = true;
+      throw err;
     }
 
     const controller = new AbortController();
@@ -57,13 +89,14 @@ const SipenilaiAPI = (() => {
 
     const body = JSON.stringify({
       action,
-      token: session?.token || "",
+      token: String(session?.token || "").trim(),
       payload
     });
 
     try {
       const res = await fetch(APP_CONFIG.API_URL, {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body,
         signal: controller.signal
@@ -72,52 +105,72 @@ const SipenilaiAPI = (() => {
       clearTimeout(timer);
 
       if (!res.ok) {
-        throw new Error(`Server merespons dengan status HTTP ${res.status}`);
+        throw new Error(`HTTP_${res.status}: Server merespons dengan status HTTP ${res.status}`);
       }
 
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        throw new Error("INVALID_JSON: Respons server bukan JSON valid.");
+      }
+
       if (!data || data.status !== "ok") {
-        throw new Error(data?.message || "Terjadi kesalahan pada server.");
+        const msg = data?.message || "Terjadi kesalahan pada server.";
+        const err = new Error(msg);
+        if (isExplicitAuthErrorMessage(msg)) {
+          err.isAuthError = true;
+        }
+        throw err;
       }
 
       if (cacheKey) saveCache(cacheKey, data.data);
       return data.data;
     } catch (err) {
       clearTimeout(timer);
-      if (cacheKey) {
+
+      if (err && err.isAuthError) {
+        throw err;
+      }
+
+      if (cacheKey && useCacheOnError) {
         const cached = loadCache(cacheKey);
         if (cached !== null) return cached;
       }
-      if (err.name === "AbortError") {
-        throw new Error("Koneksi timeout. Periksa jaringan internet Anda lalu coba lagi.");
+
+      if (err && err.name === "AbortError") {
+        throw new Error("TIMEOUT: Koneksi timeout. Coba klik Muat Ulang.");
       }
       throw err;
     }
   }
 
   async function login(username, password) {
-    const data = await request("auth.login", { username, password }, { requireAuth: false });
+    clearCache();
+    const data = await request("auth.login", { username, password }, { requireAuth: false, useCacheOnError: false });
     setSession(data);
     return data;
   }
 
   async function logout() {
     try {
-      await request("auth.logout", {}, { requireAuth: false });
+      await request("auth.logout", {}, { requireAuth: false, useCacheOnError: false });
     } catch (e) {}
     clearSession();
+    clearCache();
   }
 
   const users = {
     list: () => request("users.list", {}, { cacheKey: "users_list" }),
-    save: (item) => request("users.save", item),
-    remove: (user_id) => request("users.delete", { user_id })
+    save: async (item) => { const r = await request("users.save", item); clearCache("users_list"); return r; },
+    remove: async (user_id) => { const r = await request("users.delete", { user_id }); clearCache("users_list"); return r; }
   };
 
   const sekolah = {
     list: () => request("sekolah.list", {}, { cacheKey: "sekolah_list" }),
-    save: (item) => request("sekolah.save", item),
-    remove: (school_id) => request("sekolah.delete", { school_id })
+    save: async (item) => { const r = await request("sekolah.save", item); clearCache("sekolah_list"); return r; },
+    remove: async (school_id) => { const r = await request("sekolah.delete", { school_id }); clearCache("sekolah_list"); return r; }
   };
 
   const rombel = {
@@ -128,14 +181,14 @@ const SipenilaiAPI = (() => {
 
   const siswa = {
     list: (filter = {}) => request("siswa.list", filter, { cacheKey: "siswa_list" }),
-    save: (item) => request("siswa.save", item),
-    bulkSave: (items) => request("siswa.bulkSave", { items }),
-    remove: (siswa_id) => request("siswa.delete", { siswa_id })
+    save: async (item) => { const r = await request("siswa.save", item); clearCache("siswa_list"); return r; },
+    bulkSave: async (items) => { const r = await request("siswa.bulkSave", { items }); clearCache("siswa_list"); return r; },
+    remove: async (siswa_id) => { const r = await request("siswa.delete", { siswa_id }); clearCache("siswa_list"); return r; }
   };
 
   const kalender = {
     list: (filter = {}) => request("kalender.list", filter, { cacheKey: "kalender_list" }),
-    save: (item) => request("kalender.save", item)
+    save: async (item) => { const r = await request("kalender.save", item); clearCache("kalender_list"); return r; }
   };
 
   const cpTpAtp = {
@@ -146,9 +199,8 @@ const SipenilaiAPI = (() => {
 
   const protaProsem = {
     list: (filter = {}) => request("prota.list", filter, { cacheKey: "prota_list" }),
-    generate: (params) => request("prota.generate", params),
-    syncToBank: (params) => request("prota.syncToBank", params),
-    syncToBankMapel: (params) => request("prota.syncToBank", params)
+    generate: async (params) => { const r = await request("prota.generate", params); clearCache("prota_list"); clearCache("bank_mapel_list"); return r; },
+    syncToBank: async (params) => { const r = await request("prota.syncToBank", params); clearCache("bank_mapel_list"); return r; }
   };
 
   const bankDataMapel = {
@@ -157,28 +209,28 @@ const SipenilaiAPI = (() => {
 
   const dataMapel = {
     list: (filter = {}) => request("dataMapel.list", filter, { cacheKey: "data_mapel_list" }),
-    toggleMapelDanTP: (payload) => request("dataMapel.saveSelection", payload)
+    toggleMapelDanTP: async (payload) => { const r = await request("dataMapel.saveSelection", payload); clearCache("data_mapel_list"); return r; }
   };
 
   const asesmenAwal = {
     list: (filter = {}) => request("asesmenAwal.list", filter, { cacheKey: "awal_list" }),
-    saveBatch: (payload) => request("asesmenAwal.saveBatch", payload),
+    saveBatch: async (payload) => { const r = await request("asesmenAwal.saveBatch", payload); clearCache("awal_list"); return r; },
     getPantauanSiswa: (filter = {}) => request("asesmenAwal.pantauan", filter)
   };
 
   const penilaianHarian = {
     list: (filter = {}) => request("ph.list", filter, { cacheKey: "ph_list" }),
-    saveBatch: (payload) => request("ph.saveBatch", payload)
+    saveBatch: async (payload) => { const r = await request("ph.saveBatch", payload); clearCache("ph_list"); return r; }
   };
 
   const sts = {
     list: (filter = {}) => request("sts.list", filter, { cacheKey: "sts_list" }),
-    saveBatch: (payload) => request("sts.saveBatch", payload)
+    saveBatch: async (payload) => { const r = await request("sts.saveBatch", payload); clearCache("sts_list"); return r; }
   };
 
   const asas = {
     list: (filter = {}) => request("asas.list", filter, { cacheKey: "asas_list" }),
-    saveBatch: (payload) => request("asas.saveBatch", payload)
+    saveBatch: async (payload) => { const r = await request("asas.saveBatch", payload); clearCache("asas_list"); return r; }
   };
 
   const rapor = {
@@ -192,6 +244,7 @@ const SipenilaiAPI = (() => {
     clearSession,
     saveCache,
     loadCache,
+    clearCache,
     request,
     login,
     logout,
