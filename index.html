@@ -166,7 +166,6 @@
       margin: 0 auto;
     }
 
-    /* Cards & Forms */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -224,7 +223,6 @@
     .btn-danger { background: var(--danger); color: #fff; }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
 
-    /* KPI */
     .kpi {
       background: var(--surface-alt);
       border: 1px solid var(--border);
@@ -234,7 +232,6 @@
     .kpi .num { font-size: 24px; font-weight: 800; color: var(--primary-dark); }
     .kpi .lbl { font-size: 12px; color: var(--muted); }
 
-    /* Dashboard Menu Grid */
     .menu-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -256,7 +253,6 @@
     .menu-tile strong { display: block; font-size: 14px; color: var(--primary-dark); }
     .menu-tile span { font-size: 12px; color: var(--muted); }
 
-    /* Scrollable Tables */
     .table-wrap {
       overflow: auto;
       max-height: 320px;
@@ -405,6 +401,7 @@
             <option value="Ganjil (1)">Ganjil (1)</option>
             <option value="Genap (2)">Genap (2)</option>
           </select>
+          <button id="btnAutoSyncToggle" class="btn btn-outline btn-sm">Auto-Sync: ON</button>
           <button id="btnRefreshAll" class="btn btn-outline btn-sm">Muat Ulang</button>
         </div>
       </header>
@@ -446,13 +443,13 @@
           </div>
         </section>
 
-        <!-- KELOLA AKUN (KHUSUS ADMIN) -->
+        <!-- KELOLA AKUN (ADMIN) -->
         <section id="tab-users" class="tab-panel hidden">
           <div class="card">
             <div class="card-head">
               <div>
                 <h2>Kelola Akun (Admin & Guru)</h2>
-                <div class="muted">Tambah akun baru, ubah username/sekolah, atau reset password langsung dari aplikasi tanpa membuka Apps Script.</div>
+                <div class="muted">Buat akun baru, ubah username/sekolah, atau reset password langsung dari aplikasi.</div>
               </div>
               <button type="button" id="btnResetUserForm" class="btn btn-outline btn-sm">Form Baru</button>
             </div>
@@ -780,6 +777,9 @@
   <script>
     (() => {
       let currentUser = null;
+      let autoSyncEnabled = true;
+      let isSyncing = false;
+
       const state = {
         users: [],
         sekolah: [],
@@ -813,7 +813,7 @@
       }
 
       function isApiReady() {
-        return APP_CONFIG.API_URL && !APP_CONFIG.API_URL.includes("GANTI_DENGAN_DEPLOYMENT_ID_ANDA");
+        return APP_CONFIG.API_URL && APP_CONFIG.API_URL.startsWith("https://script.google.com/macros/s/");
       }
 
       function switchTab(tabName) {
@@ -883,7 +883,6 @@
           if (prev && state.sekolah.some(s => s.school_id === prev)) sel.value = prev;
         }
 
-        // Isi juga dropdown sekolah di form Kelola Akun
         const usrSchool = document.getElementById("usrSchoolId");
         const prevUsrSchool = usrSchool.value;
         usrSchool.innerHTML = `<option value="ALL">ALL (Semua Sekolah - khusus ADMIN)</option>` +
@@ -915,7 +914,9 @@
         document.getElementById("btnSaveUser").textContent = "Simpan Akun";
       }
 
-      async function loadAllData() {
+      async function loadAllData(silent = false) {
+        if (isSyncing) return;
+        isSyncing = true;
         try {
           state.sekolah = await SipenilaiAPI.sekolah.list();
           populateSekolahSelect();
@@ -966,9 +967,20 @@
           (asas || []).forEach(r => { state.nilaiAsas[`${r.siswa_id}_${r.mapel}`] = r.nilai; });
 
           renderAll();
+
+          const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          document.getElementById("modeBadge").textContent = `Terhubung • Sync ${jam}`;
         } catch (err) {
-          toast("Gagal memuat data dari server: " + err.message);
+          if (!silent) toast("Gagal memuat data dari server: " + err.message);
+        } finally {
+          isSyncing = false;
         }
+      }
+
+      function isUserTyping() {
+        const el = document.activeElement;
+        if (!el) return false;
+        return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
       }
 
       function renderUsersTable() {
@@ -1068,7 +1080,7 @@
 
         document.getElementById("sekolahTableBody").innerHTML = state.sekolah.length
           ? state.sekolah.map(s => `<tr><td>${s.school_id}</td><td>${s.nama}</td><td>${s.npsn || "-"}</td><td>${s.jenjang}</td><td>${s.kab || "-"}</td></tr>`).join("")
-          : `<tr><td colspan="5" class="muted">Belum ada data sekolah. Silakan tambah lewat form atau Spreadsheet.</td></tr>`;
+          : `<tr><td colspan="5" class="muted">Belum ada data sekolah.</td></tr>`;
 
         document.getElementById("siswaTableBody").innerHTML = siswaList.length
           ? siswaList.map(s => `<tr><td>${s.nisn}</td><td>${s.nama}</td><td>${s.jk}</td><td>${s.jenjang} ${s.kelas}-${s.rombel}</td></tr>`).join("")
@@ -1178,7 +1190,7 @@
         hideLoginError();
 
         if (!isApiReady()) {
-          showLoginError("URL Web App di config.js belum diisi. Silakan isi API_URL dengan URL deployment /exec dari Google Apps Script.");
+          showLoginError("URL Web App di config.js belum valid.");
           return;
         }
 
@@ -1210,10 +1222,29 @@
         location.reload();
       });
 
-      document.getElementById("btnRefreshAll").addEventListener("click", () => loadAllData());
+      document.getElementById("btnAutoSyncToggle").addEventListener("click", () => {
+        autoSyncEnabled = !autoSyncEnabled;
+        document.getElementById("btnAutoSyncToggle").textContent = `Auto-Sync: ${autoSyncEnabled ? "ON" : "OFF"}`;
+        toast(autoSyncEnabled ? "Auto-sync diaktifkan." : "Auto-sync dijeda.");
+      });
+
+      document.getElementById("btnRefreshAll").addEventListener("click", () => loadAllData(false));
       document.getElementById("btnResetUserForm").addEventListener("click", resetUserForm);
 
-      // Simpan / Update Akun (User & Password)
+      // Auto-sync saat kembali ke tab & polling berkala
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && currentUser && autoSyncEnabled && !isUserTyping()) {
+          loadAllData(true);
+        }
+      });
+
+      setInterval(() => {
+        if (document.visibilityState === "visible" && currentUser && autoSyncEnabled && !isUserTyping()) {
+          loadAllData(true);
+        }
+      }, APP_CONFIG.AUTO_SYNC_INTERVAL_MS || 30000);
+
+      // Kelola Akun
       document.getElementById("userForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const user_id = document.getElementById("usrId").value.trim();
