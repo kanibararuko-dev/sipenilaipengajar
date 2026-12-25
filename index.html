@@ -64,6 +64,15 @@
     }
     .login-card h1 { margin: 0 0 6px; font-size: 24px; }
     .login-card p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .login-error {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
 
     /* App Layout */
     .app-shell {
@@ -178,7 +187,6 @@
     .card h3 { margin: 0 0 10px; font-size: 16px; }
     .muted { color: var(--muted); font-size: 13px; }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 
@@ -208,10 +216,12 @@
       font-weight: 600;
       cursor: pointer;
     }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
     .btn-warn { background: var(--accent); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
 
     /* KPI */
@@ -303,7 +313,7 @@
       .sidebar { position: fixed; left: -280px; width: 265px; z-index: 50; transition: left 0.2s; }
       .sidebar.open { left: 0; }
       .menu-toggle { display: inline-flex; }
-      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .grid-3, .grid-4 { grid-template-columns: 1fr; }
     }
 
     @media print {
@@ -321,29 +331,21 @@
     <div class="login-card">
       <div class="brand-badge">SIPENILAI • SD–SMP–SMA PAPUA</div>
       <h1>Masuk ke Aplikasi</h1>
-      <p>Sistem perencanaan & penilaian berbasis Kurikulum Merdeka untuk Admin Server dan Guru.</p>
+      <p>Sistem perencanaan & penilaian Kurikulum Merdeka terhubung langsung ke Google Spreadsheet.</p>
+
+      <div id="loginError" class="login-error hidden"></div>
 
       <form id="loginForm">
         <div class="field">
           <label for="loginUsername">Username</label>
-          <input id="loginUsername" type="text" required placeholder="contoh: admin atau guru_sd" value="admin" />
+          <input id="loginUsername" type="text" required placeholder="Masukkan username Anda" autocomplete="username" />
         </div>
         <div class="field">
           <label for="loginPassword">Password</label>
-          <input id="loginPassword" type="password" required placeholder="Masukkan password" value="123456" />
+          <input id="loginPassword" type="password" required placeholder="Masukkan password Anda" autocomplete="current-password" />
         </div>
-        <div class="field">
-          <label for="loginRoleHint">Mode Akses (jika API belum terhubung)</label>
-          <select id="loginRoleHint">
-            <option value="ADMIN">ADMIN (Operator / Akses Penuh)</option>
-            <option value="GURU">GURU (Sekolah, Siswa, Prota-Prosem, Nilai)</option>
-          </select>
-        </div>
-        <button type="submit" class="btn btn-primary" style="width:100%;">Masuk</button>
+        <button id="loginBtn" type="submit" class="btn btn-primary" style="width:100%;">Masuk</button>
       </form>
-      <p class="muted" style="margin-top:12px;">
-        Jika URL <code>API_URL</code> di <code>config.js</code> belum di-deploy, aplikasi otomatis memakai <strong>Mode Demo Lokal</strong>.
-      </p>
     </div>
   </section>
 
@@ -359,7 +361,8 @@
       <button class="nav-btn" data-tab="sekolah">Data Sekolah</button>
       <button class="nav-btn" data-tab="siswa">Data Siswa & Rombel</button>
 
-      <div class="nav-section admin-only">Perencanaan (Admin)</div>
+      <div class="nav-section admin-only">Perencanaan & Akun (Admin)</div>
+      <button class="nav-btn admin-only" data-tab="users">Kelola Akun (User/Pass)</button>
       <button class="nav-btn admin-only" data-tab="perencanaan">CP → TP/ATP & Prota</button>
       <button class="nav-btn admin-only" data-tab="kalender">Kalender Akademik</button>
 
@@ -386,7 +389,7 @@
           <button id="menuToggle" class="menu-toggle">☰</button>
           <div>
             <strong id="userInfoText">User</strong>
-            <div id="modeBadge" class="muted">Memeriksa koneksi...</div>
+            <div id="modeBadge" class="muted">Terhubung ke Google Apps Script</div>
           </div>
         </div>
         <div class="context-bar">
@@ -397,11 +400,12 @@
             <option value="SMA">SMA / SMK / MA</option>
           </select>
           <select id="ctxKelas" style="width:auto; padding:6px 10px;"></select>
-          <input id="ctxRombel" type="text" placeholder="Rombel (mis. A)" value="A" style="width:95px; padding:6px 10px;" />
+          <input id="ctxRombel" type="text" placeholder="Rombel" value="A" style="width:85px; padding:6px 10px;" />
           <select id="ctxSemester" style="width:auto; padding:6px 10px;">
             <option value="Ganjil (1)">Ganjil (1)</option>
             <option value="Genap (2)">Genap (2)</option>
           </select>
+          <button id="btnRefreshAll" class="btn btn-outline btn-sm">Muat Ulang</button>
         </div>
       </header>
 
@@ -412,7 +416,7 @@
             <div class="card-head">
               <div>
                 <h2>Ringkasan Alur Kerja Sipenilai</h2>
-                <div class="muted">Admin menyiapkan CP → TP/ATP → Prota/Prosem; Guru centang Mapel/TP lalu input nilai berjenjang.</div>
+                <div class="muted">Admin menyiapkan akun, sekolah, dan CP → TP/ATP → Prota/Prosem; Guru centang Mapel/TP lalu input nilai berjenjang.</div>
               </div>
               <span class="pill" id="ctxFasePill">Fase A</span>
             </div>
@@ -436,10 +440,70 @@
             </div>
           </div>
 
-          <!-- Semua Menu di bawah tabel pantauan -->
           <div class="card">
             <h3>Pintasan Semua Menu Aplikasi</h3>
             <div id="dashboardMenuGrid" class="menu-grid"></div>
+          </div>
+        </section>
+
+        <!-- KELOLA AKUN (KHUSUS ADMIN) -->
+        <section id="tab-users" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Kelola Akun (Admin & Guru)</h2>
+                <div class="muted">Tambah akun baru, ubah username/sekolah, atau reset password langsung dari aplikasi tanpa membuka Apps Script.</div>
+              </div>
+              <button type="button" id="btnResetUserForm" class="btn btn-outline btn-sm">Form Baru</button>
+            </div>
+
+            <form id="userForm" class="grid-3">
+              <input id="usrId" type="hidden" />
+              <div class="field">
+                <label for="usrUsername">Username</label>
+                <input id="usrUsername" required placeholder="mis. guru_sd1" />
+              </div>
+              <div class="field">
+                <label for="usrPassword">Password <span class="muted" id="usrPassHint">(wajib untuk akun baru)</span></label>
+                <input id="usrPassword" type="password" placeholder="Kosongkan jika tidak ingin ganti" />
+              </div>
+              <div class="field">
+                <label for="usrName">Nama Lengkap</label>
+                <input id="usrName" required placeholder="Nama Guru / Operator" />
+              </div>
+              <div class="field">
+                <label for="usrRole">Peran (Role)</label>
+                <select id="usrRole">
+                  <option value="GURU">GURU</option>
+                  <option value="ADMIN">ADMIN</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="usrSchoolId">Sekolah</label>
+                <select id="usrSchoolId">
+                  <option value="ALL">ALL (Semua Sekolah - khusus ADMIN)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="usrActive">Status</label>
+                <select id="usrActive">
+                  <option value="TRUE">Aktif</option>
+                  <option value="FALSE">Nonaktif</option>
+                </select>
+              </div>
+              <div class="field" style="grid-column: span 3; flex-direction:row; gap:10px;">
+                <button type="submit" id="btnSaveUser" class="btn btn-primary">Simpan Akun</button>
+              </div>
+            </form>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>User ID</th><th>Username</th><th>Nama</th><th>Role</th><th>Sekolah</th><th>Status</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -497,7 +561,7 @@
           </div>
         </section>
 
-        <!-- KALENDER AKADEMIK (ADMIN) -->
+        <!-- KALENDER AKADEMIK -->
         <section id="tab-kalender" class="tab-panel hidden">
           <div class="card">
             <h2>Kalender Akademik Daerah (Admin)</h2>
@@ -508,7 +572,7 @@
                 <button type="submit" class="btn btn-primary">Simpan Kalender</button>
               </div>
             </form>
-            <div id="kalenderInfo" class="muted">Belum ada kalender tersimpan untuk konteks aktif (default: 16 minggu efektif).</div>
+            <div id="kalenderInfo" class="muted">Memuat data kalender...</div>
           </div>
         </section>
 
@@ -538,7 +602,7 @@
           </div>
         </section>
 
-        <!-- PROTA & PROSEM VIEW (DIPISAH PER MAPEL & SEMESTER 1 / SEMESTER 2) -->
+        <!-- PROTA & PROSEM -->
         <section id="tab-protaView" class="tab-panel hidden">
           <div class="card">
             <div class="card-head">
@@ -715,15 +779,12 @@
   <script src="api.js"></script>
   <script>
     (() => {
-      const DEMO_KEY = "sipenilai_demo_db_v2";
-      let isDemoMode = false;
       let currentUser = null;
-
-      // Kosongkan contoh sekolah & siswa agar diisi oleh Admin/Guru
-      const defaultDb = () => ({
+      const state = {
+        users: [],
         sekolah: [],
         siswa: [],
-        kalender: {},
+        kalender: [],
         prota: [],
         bankMapel: [],
         selectedTpIds: [],
@@ -731,28 +792,28 @@
         nilaiPh: {},
         nilaiSts: {},
         nilaiAsas: {}
-      });
-
-      let db = loadDemoDb();
-
-      function loadDemoDb() {
-        try {
-          const raw = localStorage.getItem(DEMO_KEY);
-          return raw ? JSON.parse(raw) : defaultDb();
-        } catch (e) {
-          return defaultDb();
-        }
-      }
-      function saveDemoDb() {
-        localStorage.setItem(DEMO_KEY, JSON.stringify(db));
-      }
+      };
 
       function toast(msg) {
         const el = document.getElementById("toast");
         el.textContent = msg;
         el.classList.remove("hidden");
         clearTimeout(el._t);
-        el._t = setTimeout(() => el.classList.add("hidden"), 3200);
+        el._t = setTimeout(() => el.classList.add("hidden"), 3500);
+      }
+
+      function showLoginError(msg) {
+        const el = document.getElementById("loginError");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+      }
+
+      function hideLoginError() {
+        document.getElementById("loginError").classList.add("hidden");
+      }
+
+      function isApiReady() {
+        return APP_CONFIG.API_URL && !APP_CONFIG.API_URL.includes("GANTI_DENGAN_DEPLOYMENT_ID_ANDA");
       }
 
       function switchTab(tabName) {
@@ -767,6 +828,7 @@
         const items = [
           { tab: "sekolah", title: "Data Sekolah", desc: "Kelola sekolah SD–SMA", admin: false },
           { tab: "siswa", title: "Data Siswa & Rombel", desc: "Input siswa per kelas", admin: false },
+          { tab: "users", title: "Kelola Akun", desc: "Buat/ubah user & password", admin: true },
           { tab: "perencanaan", title: "CP → TP/ATP & Prota", desc: "Susun perencanaan admin", admin: true },
           { tab: "kalender", title: "Kalender Akademik", desc: "Atur minggu efektif", admin: true },
           { tab: "protaView", title: "Prota & Prosem", desc: "Tabel Prota, Sem 1 & Sem 2", admin: false },
@@ -813,13 +875,22 @@
 
       function populateSekolahSelect() {
         const sel = document.getElementById("ctxSekolah");
-        if (!db.sekolah.length) {
+        if (!state.sekolah.length) {
           sel.innerHTML = `<option value="">(Belum ada sekolah)</option>`;
-          return;
+        } else {
+          const prev = sel.value;
+          sel.innerHTML = state.sekolah.map(s => `<option value="${s.school_id}">${s.nama} (${s.jenjang})</option>`).join("");
+          if (prev && state.sekolah.some(s => s.school_id === prev)) sel.value = prev;
         }
-        const prev = sel.value;
-        sel.innerHTML = db.sekolah.map(s => `<option value="${s.school_id}">${s.nama} (${s.jenjang})</option>`).join("");
-        if (prev && db.sekolah.some(s => s.school_id === prev)) sel.value = prev;
+
+        // Isi juga dropdown sekolah di form Kelola Akun
+        const usrSchool = document.getElementById("usrSchoolId");
+        const prevUsrSchool = usrSchool.value;
+        usrSchool.innerHTML = `<option value="ALL">ALL (Semua Sekolah - khusus ADMIN)</option>` +
+          state.sekolah.map(s => `<option value="${s.school_id}">${s.school_id} — ${s.nama}</option>`).join("");
+        if ([...usrSchool.options].some(o => o.value === prevUsrSchool)) {
+          usrSchool.value = prevUsrSchool;
+        }
       }
 
       function applyRoleUI() {
@@ -828,22 +899,138 @@
           el.classList.toggle("hidden", !isAdmin);
         });
         document.getElementById("userInfoText").textContent = `${currentUser.name} • ${currentUser.role}`;
-        document.getElementById("modeBadge").textContent = isDemoMode
-          ? "Mode Demo Lokal (API belum terhubung)"
-          : "Terhubung ke Google Apps Script";
+        document.getElementById("modeBadge").textContent = "Terhubung ke Google Apps Script";
         buildDashboardMenuShortcuts();
+      }
+
+      function resetUserForm() {
+        document.getElementById("usrId").value = "";
+        document.getElementById("usrUsername").value = "";
+        document.getElementById("usrPassword").value = "";
+        document.getElementById("usrName").value = "";
+        document.getElementById("usrRole").value = "GURU";
+        document.getElementById("usrSchoolId").value = state.sekolah[0]?.school_id || "ALL";
+        document.getElementById("usrActive").value = "TRUE";
+        document.getElementById("usrPassHint").textContent = "(wajib untuk akun baru)";
+        document.getElementById("btnSaveUser").textContent = "Simpan Akun";
+      }
+
+      async function loadAllData() {
+        try {
+          state.sekolah = await SipenilaiAPI.sekolah.list();
+          populateSekolahSelect();
+          const ctx = getCtx();
+          const isAdmin = currentUser?.role === APP_CONFIG.ROLES.ADMIN;
+
+          const reqs = [
+            SipenilaiAPI.siswa.list({ school_id: ctx.school_id, jenjang: ctx.jenjang, kelas: ctx.kelas }),
+            SipenilaiAPI.kalender.list({ school_id: ctx.school_id, semester: ctx.semester }),
+            SipenilaiAPI.protaProsem.list({ school_id: ctx.school_id, jenjang: ctx.jenjang, kelas: ctx.kelas }),
+            SipenilaiAPI.bankDataMapel.list({ school_id: ctx.school_id, jenjang: ctx.jenjang, kelas: ctx.kelas, semester: ctx.semester }),
+            SipenilaiAPI.dataMapel.list({ school_id: ctx.school_id, semester: ctx.semester, rombel: ctx.rombel }),
+            SipenilaiAPI.asesmenAwal.list({ school_id: ctx.school_id, semester: ctx.semester }),
+            SipenilaiAPI.penilaianHarian.list({ school_id: ctx.school_id, semester: ctx.semester }),
+            SipenilaiAPI.sts.list({ school_id: ctx.school_id, semester: ctx.semester }),
+            SipenilaiAPI.asas.list({ school_id: ctx.school_id, semester: ctx.semester })
+          ];
+
+          if (isAdmin) reqs.push(SipenilaiAPI.users.list());
+
+          const [siswa, kalender, prota, bankMapel, dataMapel, awal, ph, sts, asas, usersList] = await Promise.all(reqs);
+
+          state.siswa = siswa || [];
+          state.kalender = kalender || [];
+          state.prota = prota || [];
+          state.bankMapel = bankMapel || [];
+          if (isAdmin) state.users = usersList || [];
+
+          const ids = new Set();
+          (dataMapel || []).forEach(dm => {
+            try {
+              const arr = JSON.parse(dm.selected_tp_ids_json || "[]");
+              if (Array.isArray(arr)) arr.forEach(id => ids.add(id));
+            } catch (e) {}
+          });
+          state.selectedTpIds = [...ids];
+
+          state.nilaiAwal = {};
+          (awal || []).forEach(r => { state.nilaiAwal[`${r.siswa_id}_${r.tp_id}`] = r.nilai; });
+
+          state.nilaiPh = {};
+          (ph || []).forEach(r => { state.nilaiPh[`${r.siswa_id}_${r.tp_id}`] = r.nilai; });
+
+          state.nilaiSts = {};
+          (sts || []).forEach(r => { state.nilaiSts[`${r.siswa_id}_${r.mapel}`] = r.nilai; });
+
+          state.nilaiAsas = {};
+          (asas || []).forEach(r => { state.nilaiAsas[`${r.siswa_id}_${r.mapel}`] = r.nilai; });
+
+          renderAll();
+        } catch (err) {
+          toast("Gagal memuat data dari server: " + err.message);
+        }
+      }
+
+      function renderUsersTable() {
+        const tbody = document.getElementById("usersTableBody");
+        if (!tbody) return;
+        tbody.innerHTML = state.users.length
+          ? state.users.map(u => {
+              const isAktif = String(u.active).toUpperCase() !== "FALSE";
+              return `<tr>
+                <td>${u.user_id}</td>
+                <td><strong>${u.username}</strong></td>
+                <td>${u.name || "-"}</td>
+                <td><span class="pill">${u.role}</span></td>
+                <td>${u.school_id || "-"}</td>
+                <td>${isAktif ? `<span class="tag-aman">Aktif</span>` : `<span class="tag-pantau">Nonaktif</span>`}</td>
+                <td style="white-space:nowrap;">
+                  <button type="button" class="btn btn-outline btn-sm btn-edit-user" data-id="${u.user_id}">Edit / Reset Pass</button>
+                  <button type="button" class="btn btn-danger btn-sm btn-del-user" data-id="${u.user_id}">Hapus</button>
+                </td>
+              </tr>`;
+            }).join("")
+          : `<tr><td colspan="7" class="muted">Belum ada data akun.</td></tr>`;
+
+        document.querySelectorAll(".btn-edit-user").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const u = state.users.find(x => x.user_id === btn.dataset.id);
+            if (!u) return;
+            document.getElementById("usrId").value = u.user_id;
+            document.getElementById("usrUsername").value = u.username;
+            document.getElementById("usrPassword").value = "";
+            document.getElementById("usrName").value = u.name || "";
+            document.getElementById("usrRole").value = u.role || "GURU";
+            document.getElementById("usrSchoolId").value = u.school_id || "ALL";
+            document.getElementById("usrActive").value = String(u.active).toUpperCase() === "FALSE" ? "FALSE" : "TRUE";
+            document.getElementById("usrPassHint").textContent = "(kosongkan jika tidak ganti password)";
+            document.getElementById("btnSaveUser").textContent = "Update Akun";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+        });
+
+        document.querySelectorAll(".btn-del-user").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const id = btn.dataset.id;
+            if (!confirm(`Yakin ingin menghapus akun ${id}?`)) return;
+            try {
+              await SipenilaiAPI.users.remove(id);
+              toast("Akun dihapus.");
+              await loadAllData();
+            } catch (err) {
+              toast("Gagal hapus akun: " + err.message);
+            }
+          });
+        });
       }
 
       function renderAll() {
         const ctx = getCtx();
-        const siswaList = db.siswa.filter(s =>
-          s.school_id === ctx.school_id && s.jenjang === ctx.jenjang && String(s.kelas) === String(ctx.kelas)
-        );
-        const protaAll = db.prota.filter(p =>
-          p.school_id === ctx.school_id && p.jenjang === ctx.jenjang && String(p.kelas) === String(ctx.kelas)
-        );
+        const siswaList = state.siswa;
+        const protaAll = state.prota;
 
-        // Filter mapel untuk Prota & Prosem
+        renderUsersTable();
+
         const mapelOptions = [...new Set(protaAll.map(p => p.mapel))];
         const selMapel = document.getElementById("filterProtaMapel");
         const prevMapel = selMapel.value;
@@ -855,26 +1042,22 @@
           ? protaAll
           : protaAll.filter(p => p.mapel === selMapel.value);
 
-        const bankList = db.bankMapel.filter(b =>
-          b.school_id === ctx.school_id && b.jenjang === ctx.jenjang && String(b.kelas) === String(ctx.kelas) && b.semester === ctx.semester
-        );
-        const aktifTp = bankList.filter(b => db.selectedTpIds.includes(b.id));
+        const bankList = state.bankMapel;
+        const aktifTp = bankList.filter(b => state.selectedTpIds.includes(b.id));
 
-        // Pantauan Asesmen Awal
         const pantauanRows = [];
         siswaList.forEach(s => {
           aktifTp.forEach(tp => {
             const key = `${s.siswa_id}_${tp.id}`;
-            const val = db.nilaiAwal[key];
-            const kktp = tp.kktp || APP_CONFIG.DEFAULT_KKTP;
+            const val = state.nilaiAwal[key];
+            const kktp = Number(tp.kktp || APP_CONFIG.DEFAULT_KKTP);
             if (val !== undefined && val !== "" && Number(val) < kktp) {
               pantauanRows.push({ siswa: s.nama, mapel: tp.mapel, tp: tp.tp, nilai: Number(val) });
             }
           });
         });
 
-        // KPI
-        document.getElementById("kpiSekolah").textContent = db.sekolah.length;
+        document.getElementById("kpiSekolah").textContent = state.sekolah.length;
         document.getElementById("kpiSiswa").textContent = siswaList.length;
         document.getElementById("kpiTpAktif").textContent = aktifTp.length;
         document.getElementById("kpiPantau").textContent = pantauanRows.length;
@@ -883,121 +1066,100 @@
           ? pantauanRows.map(r => `<tr><td>${r.siswa}</td><td>${r.mapel}</td><td>${r.tp}</td><td>${r.nilai}</td><td><span class="tag-pantau">DIPANTAU</span></td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada siswa dengan nilai Asesmen Awal di bawah KKTP.</td></tr>`;
 
-        // Sekolah table
-        document.getElementById("sekolahTableBody").innerHTML = db.sekolah.length
-          ? db.sekolah.map(s => `<tr><td>${s.school_id}</td><td>${s.nama}</td><td>${s.npsn || "-"}</td><td>${s.jenjang}</td><td>${s.kab || "-"}</td></tr>`).join("")
+        document.getElementById("sekolahTableBody").innerHTML = state.sekolah.length
+          ? state.sekolah.map(s => `<tr><td>${s.school_id}</td><td>${s.nama}</td><td>${s.npsn || "-"}</td><td>${s.jenjang}</td><td>${s.kab || "-"}</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada data sekolah. Silakan tambah lewat form atau Spreadsheet.</td></tr>`;
 
-        // Siswa table
         document.getElementById("siswaTableBody").innerHTML = siswaList.length
           ? siswaList.map(s => `<tr><td>${s.nisn}</td><td>${s.nama}</td><td>${s.jk}</td><td>${s.jenjang} ${s.kelas}-${s.rombel}</td></tr>`).join("")
           : `<tr><td colspan="4" class="muted">Belum ada siswa untuk konteks ini.</td></tr>`;
 
-        // Kalender
-        const kalKey = `${ctx.school_id}_${ctx.semester}`;
-        const kal = db.kalender[kalKey];
+        const kal = state.kalender[0];
         document.getElementById("kalenderInfo").textContent = kal
-          ? `TA ${kal.ta} • ${kal.mingguEfektif} minggu efektif (${ctx.semester}).`
+          ? `TA ${kal.ta} • ${kal.minggu_efektif} minggu efektif (${ctx.semester}).`
           : "Belum ada kalender tersimpan untuk konteks aktif (default: 16 minggu efektif).";
 
-        // PROTA (Tahunan)
         document.getElementById("protaTableBody").innerHTML = protaFiltered.length
-          ? protaFiltered.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${p.jp * 2} JP</td><td>${p.minggu * 2} minggu</td></tr>`).join("")
+          ? protaFiltered.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${Number(p.jp) * 2} JP</td><td>${Number(p.minggu) * 2} minggu</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada data PROTA.</td></tr>`;
 
-        // PROSEM Semester 1 (Ganjil)
         const sem1 = protaFiltered.filter(p => String(p.semester).includes("Ganjil") || String(p.semester).includes("1"));
         document.getElementById("prosem1TableBody").innerHTML = sem1.length
           ? sem1.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${p.jp} JP</td><td>${p.minggu} minggu</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 1.</td></tr>`;
 
-        // PROSEM Semester 2 (Genap)
         const sem2 = protaFiltered.filter(p => String(p.semester).includes("Genap") || String(p.semester).includes("2"));
         document.getElementById("prosem2TableBody").innerHTML = sem2.length
           ? sem2.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${p.jp} JP</td><td>${p.minggu} minggu</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 2.</td></tr>`;
 
-        // Bank Mapel
         document.getElementById("bankMapelBody").innerHTML = bankList.length
           ? bankList.map(b => `<tr><td>${b.id}</td><td>${b.jenjang} ${b.kelas}</td><td>${b.semester}</td><td>${b.mapel}</td><td>${b.tp}</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Bank_Data_Mapel kosong.</td></tr>`;
 
-        // Data Mapel
         document.getElementById("dataMapelBody").innerHTML = bankList.length
           ? bankList.map(b => {
-              const checked = db.selectedTpIds.includes(b.id) ? "checked" : "";
-              return `<tr>
-                <td><input type="checkbox" class="tp-check" data-id="${b.id}" ${checked} /></td>
-                <td><strong>${b.mapel}</strong></td>
-                <td>${b.tp}</td>
-                <td>${b.jp} JP</td>
-              </tr>`;
+              const checked = state.selectedTpIds.includes(b.id) ? "checked" : "";
+              return `<tr><td><input type="checkbox" class="tp-check" data-id="${b.id}" ${checked} /></td><td><strong>${b.mapel}</strong></td><td>${b.tp}</td><td>${b.jp} JP</td></tr>`;
             }).join("")
           : `<tr><td colspan="4" class="muted">Belum ada TP di Bank_Data_Mapel.</td></tr>`;
 
-        // Asesmen Awal
         const awalRows = [];
         siswaList.forEach(s => {
           aktifTp.forEach(tp => {
             const key = `${s.siswa_id}_${tp.id}`;
-            const val = db.nilaiAwal[key] ?? "";
-            const kktp = tp.kktp || APP_CONFIG.DEFAULT_KKTP;
+            const val = state.nilaiAwal[key] ?? "";
+            const kktp = Number(tp.kktp || APP_CONFIG.DEFAULT_KKTP);
             const status = val === ""
               ? `<span class="muted">Belum diisi</span>`
               : Number(val) < kktp
                 ? `<span class="tag-pantau">DIPANTAU</span>`
                 : `<span class="tag-aman">MEMADAI</span>`;
-            awalRows.push(`<tr><td>${s.nama}</td><td><strong>${tp.mapel}</strong> — ${tp.tp}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-awal" data-key="${key}" value="${val}" /></td><td>${status}</td></tr>`);
+            awalRows.push(`<tr><td>${s.nama}</td><td><strong>${tp.mapel}</strong> — ${tp.tp}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-awal" data-siswa="${s.siswa_id}" data-tp="${tp.id}" data-mapel="${tp.mapel}" data-kktp="${kktp}" value="${val}" /></td><td>${status}</td></tr>`);
           });
         });
         document.getElementById("awalTableBody").innerHTML = awalRows.join("") || `<tr><td colspan="4" class="muted">Centang TP di Data_Mapel terlebih dahulu.</td></tr>`;
 
-        // Penilaian Harian
         const phRows = [];
         siswaList.forEach(s => {
           aktifTp.forEach(tp => {
             const key = `${s.siswa_id}_${tp.id}`;
-            const val = db.nilaiPh[key] ?? "";
-            const kktp = tp.kktp || APP_CONFIG.DEFAULT_KKTP;
-            const dipantau = db.nilaiAwal[key] !== undefined && Number(db.nilaiAwal[key]) < kktp;
-            phRows.push(`<tr><td>${s.nama}</td><td><strong>${tp.mapel}</strong> — ${tp.tp}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-ph" data-key="${key}" value="${val}" /></td><td>${dipantau ? `<span class="tag-pantau">Pantauan Khusus</span>` : `-`}</td></tr>`);
+            const val = state.nilaiPh[key] ?? "";
+            const kktp = Number(tp.kktp || APP_CONFIG.DEFAULT_KKTP);
+            const dipantau = state.nilaiAwal[key] !== undefined && state.nilaiAwal[key] !== "" && Number(state.nilaiAwal[key]) < kktp;
+            phRows.push(`<tr><td>${s.nama}</td><td><strong>${tp.mapel}</strong> — ${tp.tp}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-ph" data-siswa="${s.siswa_id}" data-tp="${tp.id}" data-mapel="${tp.mapel}" value="${val}" /></td><td>${dipantau ? `<span class="tag-pantau">Pantauan Khusus</span>` : `-`}</td></tr>`);
           });
         });
         document.getElementById("phTableBody").innerHTML = phRows.join("") || `<tr><td colspan="4" class="muted">Centang TP di Data_Mapel terlebih dahulu.</td></tr>`;
 
         const mapelUnik = [...new Set(aktifTp.map(t => t.mapel))];
 
-        // STS
         const stsRows = [];
         siswaList.forEach(s => {
           mapelUnik.forEach(m => {
-            const key = `${s.siswa_id}_${m}`;
-            const val = db.nilaiSts[key] ?? "";
-            stsRows.push(`<tr><td>${s.nama}</td><td>${m}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-sts" data-key="${key}" value="${val}" /></td></tr>`);
+            const val = state.nilaiSts[`${s.siswa_id}_${m}`] ?? "";
+            stsRows.push(`<tr><td>${s.nama}</td><td>${m}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-sts" data-siswa="${s.siswa_id}" data-mapel="${m}" value="${val}" /></td></tr>`);
           });
         });
         document.getElementById("stsTableBody").innerHTML = stsRows.join("") || `<tr><td colspan="3" class="muted">Belum ada mapel aktif.</td></tr>`;
 
-        // ASAS
         const asasRows = [];
         siswaList.forEach(s => {
           mapelUnik.forEach(m => {
-            const key = `${s.siswa_id}_${m}`;
-            const val = db.nilaiAsas[key] ?? "";
-            asasRows.push(`<tr><td>${s.nama}</td><td>${m}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-asas" data-key="${key}" value="${val}" /></td></tr>`);
+            const val = state.nilaiAsas[`${s.siswa_id}_${m}`] ?? "";
+            asasRows.push(`<tr><td>${s.nama}</td><td>${m}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-asas" data-siswa="${s.siswa_id}" data-mapel="${m}" value="${val}" /></td></tr>`);
           });
         });
         document.getElementById("asasTableBody").innerHTML = asasRows.join("") || `<tr><td colspan="3" class="muted">Belum ada mapel aktif.</td></tr>`;
 
-        // RAPOR
         const raporRows = [];
         siswaList.forEach(s => {
           mapelUnik.forEach(m => {
             const tpMapel = aktifTp.filter(t => t.mapel === m);
-            const phScores = tpMapel.map(t => db.nilaiPh[`${s.siswa_id}_${t.id}`]).filter(v => v !== undefined && v !== "");
+            const phScores = tpMapel.map(t => state.nilaiPh[`${s.siswa_id}_${t.id}`]).filter(v => v !== undefined && v !== "");
             const avgPh = phScores.length ? phScores.reduce((a, b) => a + Number(b), 0) / phScores.length : 0;
-            const stsVal = Number(db.nilaiSts[`${s.siswa_id}_${m}`] || 0);
-            const asasVal = Number(db.nilaiAsas[`${s.siswa_id}_${m}`] || 0);
+            const stsVal = Number(state.nilaiSts[`${s.siswa_id}_${m}`] || 0);
+            const asasVal = Number(state.nilaiAsas[`${s.siswa_id}_${m}`] || 0);
             const akhir = (avgPh * 0.5 + stsVal * 0.2 + asasVal * 0.3).toFixed(1);
             const desk = Number(akhir) >= 85
               ? "Sangat baik dalam menguasai seluruh TP."
@@ -1013,36 +1175,70 @@
       // Login
       document.getElementById("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const username = document.getElementById("loginUsername").value.trim();
-        const fallbackRole = document.getElementById("loginRoleHint").value;
-        const apiConfigured = APP_CONFIG.API_URL && !APP_CONFIG.API_URL.includes("GANTI_DENGAN_DEPLOYMENT_ID_ANDA");
+        hideLoginError();
 
-        if (apiConfigured) {
-          try {
-            currentUser = await SipenilaiAPI.login(username, document.getElementById("loginPassword").value);
-            isDemoMode = false;
-          } catch (err) {
-            toast(`API gagal (${err.message}). Masuk ke Mode Demo Lokal.`);
-            currentUser = { name: username || "User Demo", role: fallbackRole };
-            isDemoMode = true;
-          }
-        } else {
-          currentUser = { name: username || "User Demo", role: fallbackRole };
-          isDemoMode = true;
+        if (!isApiReady()) {
+          showLoginError("URL Web App di config.js belum diisi. Silakan isi API_URL dengan URL deployment /exec dari Google Apps Script.");
+          return;
         }
 
-        document.getElementById("loginView").classList.add("hidden");
-        document.getElementById("appShell").classList.remove("hidden");
-        populateKelasOptions();
-        populateSekolahSelect();
-        applyRoleUI();
-        renderAll();
-        toast(`Selamat datang, ${currentUser.name}`);
+        const btn = document.getElementById("loginBtn");
+        btn.disabled = true;
+        btn.textContent = "Memverifikasi...";
+
+        try {
+          currentUser = await SipenilaiAPI.login(
+            document.getElementById("loginUsername").value.trim(),
+            document.getElementById("loginPassword").value
+          );
+          document.getElementById("loginView").classList.add("hidden");
+          document.getElementById("appShell").classList.remove("hidden");
+          populateKelasOptions();
+          applyRoleUI();
+          await loadAllData();
+          toast(`Selamat datang, ${currentUser.name}`);
+        } catch (err) {
+          showLoginError(err.message || "Username atau password salah.");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Masuk";
+        }
       });
 
       document.getElementById("logoutBtn").addEventListener("click", async () => {
         await SipenilaiAPI.logout();
         location.reload();
+      });
+
+      document.getElementById("btnRefreshAll").addEventListener("click", () => loadAllData());
+      document.getElementById("btnResetUserForm").addEventListener("click", resetUserForm);
+
+      // Simpan / Update Akun (User & Password)
+      document.getElementById("userForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const user_id = document.getElementById("usrId").value.trim();
+        const password = document.getElementById("usrPassword").value;
+
+        if (!user_id && !password) {
+          return toast("Password wajib diisi untuk membuat akun baru.");
+        }
+
+        try {
+          await SipenilaiAPI.users.save({
+            user_id: user_id || undefined,
+            username: document.getElementById("usrUsername").value.trim().toLowerCase(),
+            password: password || undefined,
+            name: document.getElementById("usrName").value.trim(),
+            role: document.getElementById("usrRole").value,
+            school_id: document.getElementById("usrSchoolId").value,
+            active: document.getElementById("usrActive").value
+          });
+          resetUserForm();
+          await loadAllData();
+          toast(user_id ? "Akun berhasil diperbarui." : "Akun baru berhasil dibuat.");
+        } catch (err) {
+          toast("Gagal simpan akun: " + err.message);
+        }
       });
 
       document.querySelectorAll(".nav-btn[data-tab]").forEach(btn => {
@@ -1055,136 +1251,198 @@
       ["ctxSekolah", "ctxJenjang", "ctxKelas", "ctxRombel", "ctxSemester"].forEach(id => {
         document.getElementById(id).addEventListener("change", () => {
           populateKelasOptions();
-          renderAll();
+          loadAllData();
         });
       });
 
       document.getElementById("filterProtaMapel").addEventListener("change", renderAll);
 
-      document.getElementById("sekolahForm").addEventListener("submit", (e) => {
+      document.getElementById("sekolahForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        db.sekolah.push({
-          school_id: "SCH-" + Date.now().toString().slice(-4),
-          nama: document.getElementById("skNama").value.trim(),
-          npsn: document.getElementById("skNpsn").value.trim(),
-          jenjang: document.getElementById("skJenjang").value,
-          kab: document.getElementById("skKab").value.trim(),
-          kepsek: document.getElementById("skKepsek").value.trim()
-        });
-        saveDemoDb();
-        populateSekolahSelect();
-        renderAll();
-        e.target.reset();
-        toast("Data sekolah tersimpan.");
+        try {
+          await SipenilaiAPI.sekolah.save({
+            nama: document.getElementById("skNama").value.trim(),
+            npsn: document.getElementById("skNpsn").value.trim(),
+            jenjang: document.getElementById("skJenjang").value,
+            kab: document.getElementById("skKab").value.trim(),
+            kepsek: document.getElementById("skKepsek").value.trim()
+          });
+          e.target.reset();
+          await loadAllData();
+          toast("Data sekolah tersimpan ke Spreadsheet.");
+        } catch (err) {
+          toast("Gagal simpan sekolah: " + err.message);
+        }
       });
 
-      document.getElementById("siswaForm").addEventListener("submit", (e) => {
+      document.getElementById("siswaForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const ctx = getCtx();
         if (!ctx.school_id) return toast("Tambahkan Data Sekolah terlebih dahulu.");
-        db.siswa.push({
-          siswa_id: "S-" + Date.now().toString().slice(-5),
-          school_id: ctx.school_id,
-          jenjang: ctx.jenjang,
-          kelas: ctx.kelas,
-          rombel: ctx.rombel,
-          nisn: document.getElementById("swNisn").value.trim(),
-          nama: document.getElementById("swNama").value.trim(),
-          jk: document.getElementById("swJk").value
-        });
-        saveDemoDb();
-        renderAll();
-        e.target.reset();
-        toast("Siswa ditambahkan.");
+        try {
+          await SipenilaiAPI.siswa.save({
+            school_id: ctx.school_id,
+            jenjang: ctx.jenjang,
+            kelas: ctx.kelas,
+            rombel: ctx.rombel,
+            nisn: document.getElementById("swNisn").value.trim(),
+            nama: document.getElementById("swNama").value.trim(),
+            jk: document.getElementById("swJk").value
+          });
+          e.target.reset();
+          await loadAllData();
+          toast("Siswa ditambahkan ke Spreadsheet.");
+        } catch (err) {
+          toast("Gagal simpan siswa: " + err.message);
+        }
       });
 
-      document.getElementById("kalenderForm").addEventListener("submit", (e) => {
+      document.getElementById("kalenderForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const ctx = getCtx();
-        db.kalender[`${ctx.school_id}_${ctx.semester}`] = {
-          ta: document.getElementById("kalTa").value.trim(),
-          mingguEfektif: Number(document.getElementById("kalEfektif").value || 16)
-        };
-        saveDemoDb();
-        renderAll();
-        toast("Kalender akademik tersimpan.");
+        try {
+          await SipenilaiAPI.kalender.save({
+            school_id: ctx.school_id,
+            semester: ctx.semester,
+            ta: document.getElementById("kalTa").value.trim(),
+            minggu_efektif: Number(document.getElementById("kalEfektif").value || 16)
+          });
+          await loadAllData();
+          toast("Kalender akademik tersimpan.");
+        } catch (err) {
+          toast("Gagal simpan kalender: " + err.message);
+        }
       });
 
-      document.getElementById("cpForm").addEventListener("submit", (e) => {
+      document.getElementById("cpForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const ctx = getCtx();
         if (!ctx.school_id) return toast("Tambahkan Data Sekolah terlebih dahulu.");
-        const mapel = document.getElementById("cpMapel").value.trim();
-        const jpTotal = Number(document.getElementById("cpJp").value || 144);
-        const kktp = Number(document.getElementById("cpKktp").value || 70);
-        const lines = document.getElementById("cpTpLines").value.split("\n").map(l => l.trim()).filter(Boolean);
-        const kal = db.kalender[`${ctx.school_id}_${ctx.semester}`] || { mingguEfektif: 16 };
-        const jpPerTp = Math.max(2, Math.round((jpTotal / 2) / Math.max(1, lines.length)));
-        const mingguPerTp = Math.max(1, Math.round(kal.mingguEfektif / Math.max(1, lines.length)));
-
-        lines.forEach((line, idx) => {
-          const id = `TP-${ctx.school_id}-${ctx.jenjang}${ctx.kelas}-${Date.now().toString().slice(-4)}-${idx + 1}`;
-          const item = {
-            id,
+        const tp_items = document.getElementById("cpTpLines").value.split("\n").map(l => l.trim()).filter(Boolean);
+        try {
+          await SipenilaiAPI.protaProsem.generate({
             school_id: ctx.school_id,
             jenjang: ctx.jenjang,
             kelas: ctx.kelas,
             rombel: ctx.rombel,
             semester: ctx.semester,
-            mapel,
-            urutan: idx + 1,
-            tp: line,
-            jp: jpPerTp,
-            minggu: mingguPerTp,
-            kktp
-          };
-          db.prota.push(item);
-          db.bankMapel.push(item);
-          db.selectedTpIds.push(id);
-        });
-
-        saveDemoDb();
-        renderAll();
-        toast("Prota/Prosem dibuat & disinkronkan ke Bank_Data_Mapel.");
-      });
-
-      document.getElementById("btnSyncBank").addEventListener("click", () => {
-        saveDemoDb();
-        renderAll();
-        toast("Sinkronisasi Bank_Data_Mapel selesai.");
-      });
-
-      document.getElementById("btnSaveDataMapel").addEventListener("click", () => {
-        const checkedIds = [...document.querySelectorAll(".tp-check:checked")].map(el => el.dataset.id);
-        const ctx = getCtx();
-        const visibleIds = db.bankMapel
-          .filter(b => b.school_id === ctx.school_id && b.jenjang === ctx.jenjang && String(b.kelas) === String(ctx.kelas) && b.semester === ctx.semester)
-          .map(b => b.id);
-
-        db.selectedTpIds = [
-          ...db.selectedTpIds.filter(id => !visibleIds.includes(id)),
-          ...checkedIds
-        ];
-        saveDemoDb();
-        renderAll();
-        toast("Pilihan Mapel & TP tersimpan ke alur penilaian.");
-      });
-
-      function bindBatchSave(btnId, selector, targetObj, label) {
-        document.getElementById(btnId).addEventListener("click", () => {
-          document.querySelectorAll(selector).forEach(inp => {
-            targetObj[inp.dataset.key] = inp.value;
+            mapel: document.getElementById("cpMapel").value.trim(),
+            jp_tahun: Number(document.getElementById("cpJp").value || 144),
+            kktp: Number(document.getElementById("cpKktp").value || 70),
+            tp_items
           });
-          saveDemoDb();
-          renderAll();
-          toast(`${label} tersimpan.`);
-        });
-      }
+          await loadAllData();
+          toast("Prota/Prosem dibuat & disinkronkan ke Bank_Data_Mapel.");
+        } catch (err) {
+          toast("Gagal generate Prota/Prosem: " + err.message);
+        }
+      });
 
-      bindBatchSave("btnSaveAwal", ".inp-awal", db.nilaiAwal, "Asesmen Awal");
-      bindBatchSave("btnSavePh", ".inp-ph", db.nilaiPh, "Penilaian Harian");
-      bindBatchSave("btnSaveSts", ".inp-sts", db.nilaiSts, "Nilai STS");
-      bindBatchSave("btnSaveAsas", ".inp-asas", db.nilaiAsas, "Nilai ASAS");
+      document.getElementById("btnSyncBank").addEventListener("click", async () => {
+        const ctx = getCtx();
+        try {
+          await SipenilaiAPI.protaProsem.syncToBank({ school_id: ctx.school_id, semester: ctx.semester });
+          await loadAllData();
+          toast("Sinkronisasi Bank_Data_Mapel selesai.");
+        } catch (err) {
+          toast("Gagal sinkronisasi: " + err.message);
+        }
+      });
+
+      document.getElementById("btnSaveDataMapel").addEventListener("click", async () => {
+        const ctx = getCtx();
+        const selected_tp_ids = [...document.querySelectorAll(".tp-check:checked")].map(el => el.dataset.id);
+        try {
+          await SipenilaiAPI.dataMapel.toggleMapelDanTP({
+            school_id: ctx.school_id,
+            jenjang: ctx.jenjang,
+            kelas: ctx.kelas,
+            rombel: ctx.rombel,
+            semester: ctx.semester,
+            mapel: "ALL",
+            selected_tp_ids
+          });
+          await loadAllData();
+          toast("Pilihan Mapel & TP tersimpan.");
+        } catch (err) {
+          toast("Gagal simpan Data_Mapel: " + err.message);
+        }
+      });
+
+      document.getElementById("btnSaveAwal").addEventListener("click", async () => {
+        const ctx = getCtx();
+        const items = [...document.querySelectorAll(".inp-awal")]
+          .filter(inp => inp.value !== "")
+          .map(inp => ({
+            siswa_id: inp.dataset.siswa,
+            tp_id: inp.dataset.tp,
+            mapel: inp.dataset.mapel,
+            kktp: Number(inp.dataset.kktp || 70),
+            nilai: Number(inp.value)
+          }));
+        try {
+          await SipenilaiAPI.asesmenAwal.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
+          await loadAllData();
+          toast("Asesmen Awal tersimpan.");
+        } catch (err) {
+          toast("Gagal simpan Asesmen Awal: " + err.message);
+        }
+      });
+
+      document.getElementById("btnSavePh").addEventListener("click", async () => {
+        const ctx = getCtx();
+        const items = [...document.querySelectorAll(".inp-ph")]
+          .filter(inp => inp.value !== "")
+          .map(inp => ({
+            siswa_id: inp.dataset.siswa,
+            tp_id: inp.dataset.tp,
+            mapel: inp.dataset.mapel,
+            nilai: Number(inp.value)
+          }));
+        try {
+          await SipenilaiAPI.penilaianHarian.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
+          await loadAllData();
+          toast("Penilaian Harian tersimpan.");
+        } catch (err) {
+          toast("Gagal simpan Penilaian Harian: " + err.message);
+        }
+      });
+
+      document.getElementById("btnSaveSts").addEventListener("click", async () => {
+        const ctx = getCtx();
+        const items = [...document.querySelectorAll(".inp-sts")]
+          .filter(inp => inp.value !== "")
+          .map(inp => ({
+            siswa_id: inp.dataset.siswa,
+            mapel: inp.dataset.mapel,
+            nilai: Number(inp.value)
+          }));
+        try {
+          await SipenilaiAPI.sts.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
+          await loadAllData();
+          toast("Nilai STS tersimpan.");
+        } catch (err) {
+          toast("Gagal simpan STS: " + err.message);
+        }
+      });
+
+      document.getElementById("btnSaveAsas").addEventListener("click", async () => {
+        const ctx = getCtx();
+        const items = [...document.querySelectorAll(".inp-asas")]
+          .filter(inp => inp.value !== "")
+          .map(inp => ({
+            siswa_id: inp.dataset.siswa,
+            mapel: inp.dataset.mapel,
+            nilai: Number(inp.value)
+          }));
+        try {
+          await SipenilaiAPI.asas.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
+          await loadAllData();
+          toast("Nilai ASAS tersimpan.");
+        } catch (err) {
+          toast("Gagal simpan ASAS: " + err.message);
+        }
+      });
     })();
   </script>
 </body>
