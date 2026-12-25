@@ -161,16 +161,18 @@ const SipenilaiAPI = (() => {
     clearCache();
   }
 
+  const bootstrap = (filter = {}) => request("bootstrap.get", filter, { cacheKey: "bootstrap_data" });
+
   const users = {
     list: () => request("users.list", {}, { cacheKey: "users_list" }),
-    save: async (item) => { const r = await request("users.save", item); clearCache("users_list"); return r; },
-    remove: async (user_id) => { const r = await request("users.delete", { user_id }); clearCache("users_list"); return r; }
+    save: async (item) => { const r = await request("users.save", item); clearCache("users_list"); clearCache("bootstrap_data"); return r; },
+    remove: async (user_id) => { const r = await request("users.delete", { user_id }); clearCache("users_list"); clearCache("bootstrap_data"); return r; }
   };
 
   const sekolah = {
     list: () => request("sekolah.list", {}, { cacheKey: "sekolah_list" }),
-    save: async (item) => { const r = await request("sekolah.save", item); clearCache("sekolah_list"); return r; },
-    remove: async (school_id) => { const r = await request("sekolah.delete", { school_id }); clearCache("sekolah_list"); return r; }
+    save: async (item) => { const r = await request("sekolah.save", item); clearCache("sekolah_list"); clearCache("bootstrap_data"); return r; },
+    remove: async (school_id) => { const r = await request("sekolah.delete", { school_id }); clearCache("sekolah_list"); clearCache("bootstrap_data"); return r; }
   };
 
   const rombel = {
@@ -181,14 +183,14 @@ const SipenilaiAPI = (() => {
 
   const siswa = {
     list: (filter = {}) => request("siswa.list", filter, { cacheKey: "siswa_list" }),
-    save: async (item) => { const r = await request("siswa.save", item); clearCache("siswa_list"); return r; },
-    bulkSave: async (items) => { const r = await request("siswa.bulkSave", { items }); clearCache("siswa_list"); return r; },
-    remove: async (siswa_id) => { const r = await request("siswa.delete", { siswa_id }); clearCache("siswa_list"); return r; }
+    save: async (item) => { const r = await request("siswa.save", item); clearCache("siswa_list"); clearCache("bootstrap_data"); return r; },
+    bulkSave: async (items) => { const r = await request("siswa.bulkSave", { items }); clearCache("siswa_list"); clearCache("bootstrap_data"); return r; },
+    remove: async (siswa_id) => { const r = await request("siswa.delete", { siswa_id }); clearCache("siswa_list"); clearCache("bootstrap_data"); return r; }
   };
 
   const kalender = {
     list: (filter = {}) => request("kalender.list", filter, { cacheKey: "kalender_list" }),
-    save: async (item) => { const r = await request("kalender.save", item); clearCache("kalender_list"); return r; }
+    save: async (item) => { const r = await request("kalender.save", item); clearCache("kalender_list"); clearCache("bootstrap_data"); return r; }
   };
 
   const cpTpAtp = {
@@ -199,8 +201,8 @@ const SipenilaiAPI = (() => {
 
   const protaProsem = {
     list: (filter = {}) => request("prota.list", filter, { cacheKey: "prota_list" }),
-    generate: async (params) => { const r = await request("prota.generate", params); clearCache("prota_list"); clearCache("bank_mapel_list"); return r; },
-    syncToBank: async (params) => { const r = await request("prota.syncToBank", params); clearCache("bank_mapel_list"); return r; }
+    generate: async (params) => { const r = await request("prota.generate", params); clearCache("prota_list"); clearCache("bank_mapel_list"); clearCache("bootstrap_data"); return r; },
+    syncToBank: async (params) => { const r = await request("prota.syncToBank", params); clearCache("bank_mapel_list"); clearCache("bootstrap_data"); return r; }
   };
 
   const bankDataMapel = {
@@ -209,28 +211,28 @@ const SipenilaiAPI = (() => {
 
   const dataMapel = {
     list: (filter = {}) => request("dataMapel.list", filter, { cacheKey: "data_mapel_list" }),
-    toggleMapelDanTP: async (payload) => { const r = await request("dataMapel.saveSelection", payload); clearCache("data_mapel_list"); return r; }
+    toggleMapelDanTP: async (payload) => { const r = await request("dataMapel.saveSelection", payload); clearCache("data_mapel_list"); clearCache("bootstrap_data"); return r; }
   };
 
   const asesmenAwal = {
     list: (filter = {}) => request("asesmenAwal.list", filter, { cacheKey: "awal_list" }),
-    saveBatch: async (payload) => { const r = await request("asesmenAwal.saveBatch", payload); clearCache("awal_list"); return r; },
+    saveBatch: async (payload) => { const r = await request("asesmenAwal.saveBatch", payload); clearCache("awal_list"); clearCache("bootstrap_data"); return r; },
     getPantauanSiswa: (filter = {}) => request("asesmenAwal.pantauan", filter)
   };
 
   const penilaianHarian = {
     list: (filter = {}) => request("ph.list", filter, { cacheKey: "ph_list" }),
-    saveBatch: async (payload) => { const r = await request("ph.saveBatch", payload); clearCache("ph_list"); return r; }
+    saveBatch: async (payload) => { const r = await request("ph.saveBatch", payload); clearCache("ph_list"); clearCache("bootstrap_data"); return r; }
   };
 
   const sts = {
     list: (filter = {}) => request("sts.list", filter, { cacheKey: "sts_list" }),
-    saveBatch: async (payload) => { const r = await request("sts.saveBatch", payload); clearCache("sts_list"); return r; }
+    saveBatch: async (payload) => { const r = await request("sts.saveBatch", payload); clearCache("sts_list"); clearCache("bootstrap_data"); return r; }
   };
 
   const asas = {
     list: (filter = {}) => request("asas.list", filter, { cacheKey: "asas_list" }),
-    saveBatch: async (payload) => { const r = await request("asas.saveBatch", payload); clearCache("asas_list"); return r; }
+    saveBatch: async (payload) => { const r = await request("asas.saveBatch", payload); clearCache("asas_list"); clearCache("bootstrap_data"); return r; }
   };
 
   const rapor = {
@@ -248,6 +250,7 @@ const SipenilaiAPI = (() => {
     request,
     login,
     logout,
+    bootstrap,
     users,
     sekolah,
     rombel,
