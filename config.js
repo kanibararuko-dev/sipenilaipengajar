@@ -3,7 +3,7 @@
  * Konfigurasi Global Aplikasi SIPENILAI (Multi-Sekolah & Multi-Jenjang SD-SMA)
  */
 
-const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec";
+const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMwMv2jzaALoebWYvWGM_pjkISRFXd7mNi/exec";
 
 function resolveApiUrl() {
   try {
@@ -17,18 +17,17 @@ function resolveApiUrl() {
     if (fromStorage.startsWith("https://script.google.com/macros/s/")) {
       return fromStorage;
     }
-  } catch (e) {
-    // Abaikan jika akses storage/query diblokir
-  }
+  } catch (e) {}
   return DEFAULT_API_URL.trim();
 }
 
 const APP_CONFIG = {
   APP_NAME: "SIPENILAI",
-  APP_VERSION: "1.1.1",
+  APP_VERSION: "1.2.0",
   API_URL: resolveApiUrl(),
 
   REQUEST_TIMEOUT: 25000,
+  AUTO_SYNC_INTERVAL_MS: 30000,
 
   STORAGE_KEYS: {
     SESSION: "sipenilai_session_v1",
