@@ -5,9 +5,9 @@
 
 const APP_CONFIG = {
   APP_NAME: "SIPENILAI",
-  APP_VERSION: "1.0.0",
+  APP_VERSION: "1.1.0",
   // Ganti URL di bawah ini dengan URL hasil Deploy Web App dari Google Apps Script (kode.gs)
-  API_URL: "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec",
+  API_URL: "https://script.google.com/macros/s/GANTI_DENGAN_DEPLOYMENT_ID_ANDA/exec",
 
   // Timeout request (ms) — diperpanjang untuk jaringan pedalaman yang lambat
   REQUEST_TIMEOUT: 25000,
@@ -20,7 +20,7 @@ const APP_CONFIG = {
 
   // Daftar Peran (Role)
   ROLES: {
-    ADMIN: "ADMIN", // Operator / Admin Server (akses penuh semua sekolah/jenjang)
+    ADMIN: "ADMIN", // Operator / Admin Server (akses penuh semua sekolah/jenjang + kelola akun)
     GURU: "GURU"    // Guru (data sekolah, siswa, lihat/cetak prota-prosem, input nilai)
   },
 
@@ -65,11 +65,9 @@ const APP_CONFIG = {
   },
 
   // Batas default penanda pantauan khusus pada Asesmen Awal
-  // Nilai di bawah ambang ini otomatis ditandai untuk dipantau selama 1 semester
   DEFAULT_KKTP: 70
 };
 
-// Bekukan konfigurasi agar tidak berubah tidak sengaja saat runtime
 Object.freeze(APP_CONFIG);
 Object.freeze(APP_CONFIG.STORAGE_KEYS);
 Object.freeze(APP_CONFIG.ROLES);
