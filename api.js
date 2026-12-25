@@ -5,9 +5,6 @@
  */
 
 const SipenilaiAPI = (() => {
-  /**
-   * Ambil sesi user aktif dari localStorage
-   */
   function getSession() {
     try {
       const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEYS.SESSION);
@@ -17,16 +14,10 @@ const SipenilaiAPI = (() => {
     }
   }
 
-  /**
-   * Simpan sesi user aktif
-   */
   function setSession(sessionData) {
     localStorage.setItem(APP_CONFIG.STORAGE_KEYS.SESSION, JSON.stringify(sessionData));
   }
 
-  /**
-   * Hapus sesi (logout)
-   */
   function clearSession() {
     localStorage.removeItem(APP_CONFIG.STORAGE_KEYS.SESSION);
   }
@@ -81,29 +72,6 @@ const SipenilaiAPI = (() => {
     }
   }
 
-  /**
-   * Helper Cache Lokal (berguna saat koneksi di sekolah tidak stabil)
-   */
-  function saveCache(key, data) {
-    try {
-      localStorage.setItem(APP_CONFIG.STORAGE_KEYS.CACHE_PREFIX + key, JSON.stringify({
-        ts: Date.now(),
-        data
-      }));
-    } catch (e) {
-      // Abaikan jika kuota localStorage penuh
-    }
-  }
-
-  function loadCache(key) {
-    try {
-      const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEYS.CACHE_PREFIX + key);
-      return raw ? JSON.parse(raw).data : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
   // ==============================
   // MODUL 1: AUTENTIKASI
   // ==============================
@@ -123,6 +91,15 @@ const SipenilaiAPI = (() => {
   }
 
   // ==============================
+  // MODUL 1B: KELOLA AKUN (KHUSUS ADMIN)
+  // ==============================
+  const users = {
+    list: () => request("users.list"),
+    save: (item) => request("users.save", item), // { user_id?, username, password?, name, role, school_id, active }
+    remove: (user_id) => request("users.delete", { user_id })
+  };
+
+  // ==============================
   // MODUL 2: MASTER SEKOLAH, ROMBEL, SISWA
   // ==============================
   const sekolah = {
@@ -132,13 +109,13 @@ const SipenilaiAPI = (() => {
   };
 
   const rombel = {
-    list: (filter = {}) => request("rombel.list", filter), // { school_id, jenjang, kelas }
+    list: (filter = {}) => request("rombel.list", filter),
     save: (item) => request("rombel.save", item),
     remove: (rombel_id) => request("rombel.delete", { rombel_id })
   };
 
   const siswa = {
-    list: (filter = {}) => request("siswa.list", filter), // { school_id, rombel_id, jenjang, kelas }
+    list: (filter = {}) => request("siswa.list", filter),
     save: (item) => request("siswa.save", item),
     bulkSave: (items) => request("siswa.bulkSave", { items }),
     remove: (siswa_id) => request("siswa.delete", { siswa_id })
@@ -146,7 +123,6 @@ const SipenilaiAPI = (() => {
 
   // ==============================
   // MODUL 3: PERENCANAAN (ADMIN)
-  // CP -> TP -> ATP -> Kalender Akademik -> Prota & Prosem
   // ==============================
   const kalender = {
     list: (filter = {}) => request("kalender.list", filter),
@@ -154,33 +130,31 @@ const SipenilaiAPI = (() => {
   };
 
   const cpTpAtp = {
-    list: (filter = {}) => request("cp.list", filter), // { jenjang, kelas, fase, mapel }
+    list: (filter = {}) => request("cp.list", filter),
     save: (item) => request("cp.save", item),
     remove: (id) => request("cp.delete", { id })
   };
 
   const protaProsem = {
-    list: (filter = {}) => request("prota.list", filter), // { school_id, jenjang, kelas, semester, mapel }
-    generate: (params) => request("prota.generate", params), // Otomatis susun Prota & Prosem dari CP/TP/ATP + Kalender
-    syncToBankMapel: (params) => request("prota.syncToBank", params) // Tarik TP ke Bank_Data_Mapel
+    list: (filter = {}) => request("prota.list", filter),
+    generate: (params) => request("prota.generate", params),
+    syncToBankMapel: (params) => request("prota.syncToBank", params)
   };
 
   // ==============================
-  // MODUL 4: BANK_DATA_MAPEL & DATA_MAPEL (GURU)
+  // MODUL 4: BANK_DATA_MAPEL & DATA_MAPEL
   // ==============================
   const bankDataMapel = {
-    list: (filter = {}) => request("bankMapel.list", filter) // { jenjang, kelas, semester, mapel }
+    list: (filter = {}) => request("bankMapel.list", filter)
   };
 
   const dataMapel = {
-    list: (filter = {}) => request("dataMapel.list", filter), // { school_id, rombel_id, semester }
+    list: (filter = {}) => request("dataMapel.list", filter),
     toggleMapelDanTP: (payload) => request("dataMapel.saveSelection", payload)
-    // payload: { school_id, rombel_id, semester, mapel, selected_tp_ids: [...] }
   };
 
   // ==============================
   // MODUL 5: RANTAI PENILAIAN (GURU)
-  // Asesmen Awal -> Penilaian Harian -> STS -> ASAS -> Rapor
   // ==============================
   const asesmenAwal = {
     list: (filter = {}) => request("asesmenAwal.list", filter),
@@ -204,20 +178,18 @@ const SipenilaiAPI = (() => {
   };
 
   const rapor = {
-    get: (filter = {}) => request("rapor.get", filter), // { school_id, rombel_id, semester, siswa_id? }
+    get: (filter = {}) => request("rapor.get", filter),
     hitungUlang: (payload) => request("rapor.recalculate", payload)
   };
 
-  // Public API
   return {
     getSession,
     setSession,
     clearSession,
-    saveCache,
-    loadCache,
     request,
     login,
     logout,
+    users,
     sekolah,
     rombel,
     siswa,
