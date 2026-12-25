@@ -3,28 +3,43 @@
  * Konfigurasi Global Aplikasi SIPENILAI (Multi-Sekolah & Multi-Jenjang SD-SMA)
  */
 
+const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMwMv2jzaALoebWYvWGM_pjkISRFXd7mNi/exec";
+
+function resolveApiUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = (params.get("api") || "").trim();
+    if (fromQuery.startsWith("https://script.google.com/macros/s/")) {
+      localStorage.setItem("sipenilai_api_url_override", fromQuery);
+      return fromQuery;
+    }
+    const fromStorage = (localStorage.getItem("sipenilai_api_url_override") || "").trim();
+    if (fromStorage.startsWith("https://script.google.com/macros/s/")) {
+      return fromStorage;
+    }
+  } catch (e) {
+    // Abaikan jika akses storage/query diblokir
+  }
+  return DEFAULT_API_URL.trim();
+}
+
 const APP_CONFIG = {
   APP_NAME: "SIPENILAI",
-  APP_VERSION: "1.1.0",
-  // Ganti URL di bawah ini dengan URL hasil Deploy Web App dari Google Apps Script (kode.gs)
-  API_URL: "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec",
+  APP_VERSION: "1.1.1",
+  API_URL: resolveApiUrl(),
 
-  // Timeout request (ms) — diperpanjang untuk jaringan pedalaman yang lambat
   REQUEST_TIMEOUT: 25000,
 
-  // Key penyimpanan lokal (session & cache offline sederhana)
   STORAGE_KEYS: {
     SESSION: "sipenilai_session_v1",
     CACHE_PREFIX: "sipenilai_cache_"
   },
 
-  // Daftar Peran (Role)
   ROLES: {
-    ADMIN: "ADMIN", // Operator / Admin Server (akses penuh semua sekolah/jenjang + kelola akun)
-    GURU: "GURU"    // Guru (data sekolah, siswa, lihat/cetak prota-prosem, input nilai)
+    ADMIN: "ADMIN",
+    GURU: "GURU"
   },
 
-  // Pemetaan Jenjang, Kelas, dan Fase Kurikulum Merdeka
   JENJANG: {
     SD: {
       label: "SD / MI",
@@ -43,10 +58,8 @@ const APP_CONFIG = {
     }
   },
 
-  // Default Semester
   SEMESTER: ["Ganjil (1)", "Genap (2)"],
 
-  // Nama-nama Sheet di Google Spreadsheet (harus sama dengan kode.gs)
   SHEETS: {
     USERS: "Users",
     SEKOLAH: "Data_Sekolah",
@@ -64,7 +77,6 @@ const APP_CONFIG = {
     RAPOR: "Rapor"
   },
 
-  // Batas default penanda pantauan khusus pada Asesmen Awal
   DEFAULT_KKTP: 70
 };
 
