@@ -83,11 +83,7 @@
       height: 100vh;
       overflow-y: auto;
     }
-    .sidebar-title {
-      font-size: 18px;
-      font-weight: 800;
-      padding: 0 10px 4px;
-    }
+    .sidebar-title { font-size: 18px; font-weight: 800; padding: 0 10px 4px; }
     .sidebar-sub {
       font-size: 12px;
       opacity: 0.8;
@@ -120,11 +116,7 @@
     .nav-btn:hover { background: rgba(255,255,255,0.1); }
     .nav-btn.active { background: #fff; color: var(--primary-dark); font-weight: 700; }
 
-    .main-area {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
+    .main-area { display: flex; flex-direction: column; min-width: 0; }
     .topbar {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
@@ -148,12 +140,7 @@
       cursor: pointer;
       font-weight: 700;
     }
-    .context-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+    .context-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .pill {
       font-size: 12px;
       padding: 5px 10px;
@@ -162,7 +149,6 @@
       color: var(--primary-dark);
       font-weight: 600;
     }
-    .pill.warn { background: var(--accent-soft); color: #92400e; }
 
     .content {
       padding: 22px 24px 48px;
@@ -189,6 +175,7 @@
       margin-bottom: 14px;
     }
     .card h2 { margin: 0; font-size: 19px; }
+    .card h3 { margin: 0 0 10px; font-size: 16px; }
     .muted { color: var(--muted); font-size: 13px; }
 
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -225,7 +212,6 @@
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
     .btn-warn { background: var(--accent); color: #fff; }
-    .btn-danger { background: var(--danger); color: #fff; }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
 
     /* KPI */
@@ -238,11 +224,45 @@
     .kpi .num { font-size: 24px; font-weight: 800; color: var(--primary-dark); }
     .kpi .lbl { font-size: 12px; color: var(--muted); }
 
-    /* Tables */
-    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    /* Dashboard Menu Grid */
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .menu-tile {
+      text-align: left;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .menu-tile:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .menu-tile strong { display: block; font-size: 14px; color: var(--primary-dark); }
+    .menu-tile span { font-size: 12px; color: var(--muted); }
+
+    /* Scrollable Tables */
+    .table-wrap {
+      overflow: auto;
+      max-height: 320px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
     table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
     th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-    th { background: var(--surface-alt); font-weight: 700; white-space: nowrap; }
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
     tr:last-child td { border-bottom: 0; }
 
     .tag-pantau {
@@ -264,7 +284,6 @@
       border-radius: 999px;
     }
 
-    /* Toast */
     .toast {
       position: fixed;
       right: 20px;
@@ -281,13 +300,7 @@
 
     @media (max-width: 900px) {
       .app-shell { grid-template-columns: 1fr; }
-      .sidebar {
-        position: fixed;
-        left: -280px;
-        width: 265px;
-        z-index: 50;
-        transition: left 0.2s;
-      }
+      .sidebar { position: fixed; left: -280px; width: 265px; z-index: 50; transition: left 0.2s; }
       .sidebar.open { left: 0; }
       .menu-toggle { display: inline-flex; }
       .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
@@ -297,7 +310,8 @@
       .sidebar, .topbar, .no-print, .toast { display: none !important; }
       .app-shell { display: block; }
       .content { padding: 0; max-width: 100%; }
-      .card { box-shadow: none; border: 1px solid #999; }
+      .table-wrap { max-height: none; overflow: visible; }
+      .card { box-shadow: none; border: 1px solid #999; break-inside: avoid; }
     }
   </style>
 </head>
@@ -328,7 +342,7 @@
         <button type="submit" class="btn btn-primary" style="width:100%;">Masuk</button>
       </form>
       <p class="muted" style="margin-top:12px;">
-        Jika URL <code>API_URL</code> di <code>config.js</code> belum di-deploy, aplikasi otomatis memakai <strong>Mode Demo Lokal</strong> agar alur tetap bisa diuji.
+        Jika URL <code>API_URL</code> di <code>config.js</code> belum di-deploy, aplikasi otomatis memakai <strong>Mode Demo Lokal</strong>.
       </p>
     </div>
   </section>
@@ -421,6 +435,12 @@
               </table>
             </div>
           </div>
+
+          <!-- Semua Menu di bawah tabel pantauan -->
+          <div class="card">
+            <h3>Pintasan Semua Menu Aplikasi</h3>
+            <div id="dashboardMenuGrid" class="menu-grid"></div>
+          </div>
         </section>
 
         <!-- DATA SEKOLAH -->
@@ -492,7 +512,7 @@
           </div>
         </section>
 
-        <!-- PERENCANAAN ADMIN: CP -> TP/ATP -> PROTA/PROSEM -->
+        <!-- PERENCANAAN ADMIN -->
         <section id="tab-perencanaan" class="tab-panel hidden">
           <div class="card">
             <h2>Penyusunan CP → TP & ATP → Prota & Prosem (Admin)</h2>
@@ -508,7 +528,7 @@
               </div>
               <div class="field">
                 <label>Draf Tujuan Pembelajaran (1 TP per baris — otomatis dijabarkan jadi ATP & dipecah ke Prota/Prosem)</label>
-                <textarea id="cpTpLines" required placeholder="TP1: Memahami bilangan cacah sampai 10.000&#10;TP2: Menyelesaikan operasi hitung penjumlahan dan pengurangan&#10;TP3: Mengukur panjang benda dengan satuan baku"></textarea>
+                <textarea id="cpTpLines" required placeholder="TP1: Memahami bilangan cacah sampai 10.000&#10;TP2: Menyelesaikan operasi hitung penjumlahan dan pengurangan"></textarea>
               </div>
               <div style="display:flex; gap:10px; flex-wrap:wrap;">
                 <button type="submit" class="btn btn-primary">Simpan CP & Generate Prota/Prosem</button>
@@ -518,20 +538,45 @@
           </div>
         </section>
 
-        <!-- PROTA & PROSEM VIEW -->
+        <!-- PROTA & PROSEM VIEW (DIPISAH PER MAPEL & SEMESTER 1 / SEMESTER 2) -->
         <section id="tab-protaView" class="tab-panel hidden">
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Prota & Prosem (Siap Cetak)</h2>
-                <div class="muted">Dihasilkan otomatis dari CP, TP/ATP, JP, dan minggu efektif kalender akademik.</div>
+                <h2>Program Tahunan (PROTA) — Per Mata Pelajaran</h2>
+                <div class="muted">Disusun per mata pelajaran berdasarkan TP/ATP dan alokasi JP.</div>
               </div>
-              <button class="btn btn-outline no-print" onclick="window.print()">Cetak Prota & Prosem</button>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" class="no-print">
+                <select id="filterProtaMapel" style="width:auto; padding:7px 10px;">
+                  <option value="ALL">Semua Mapel</option>
+                </select>
+                <button class="btn btn-outline btn-sm" onclick="window.print()">Cetak</button>
+              </div>
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Urutan (ATP)</th><th>Mapel</th><th>Semester</th><th>Deskripsi TP</th><th>JP</th><th>Estimasi Minggu</th></tr></thead>
+                <thead><tr><th>Urutan (ATP)</th><th>Mapel</th><th>Deskripsi TP</th><th>JP / Tahun</th><th>Estimasi Minggu</th></tr></thead>
                 <tbody id="protaTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Program Semester (PROSEM) — Semester 1 (Ganjil)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Urutan</th><th>Mapel</th><th>Deskripsi TP</th><th>JP</th><th>Minggu Efektif</th></tr></thead>
+                <tbody id="prosem1TableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Program Semester (PROSEM) — Semester 2 (Genap)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Urutan</th><th>Mapel</th><th>Deskripsi TP</th><th>JP</th><th>Minggu Efektif</th></tr></thead>
+                <tbody id="prosem2TableBody"></tbody>
               </table>
             </div>
           </div>
@@ -551,7 +596,7 @@
           </div>
         </section>
 
-        <!-- DATA MAPEL (CENTANG TP) -->
+        <!-- DATA MAPEL -->
         <section id="tab-dataMapel" class="tab-panel hidden">
           <div class="card">
             <div class="card-head">
@@ -612,9 +657,7 @@
         <section id="tab-sts" class="tab-panel hidden">
           <div class="card">
             <div class="card-head">
-              <div>
-                <h2>3. Sumatif Tengah Semester (STS)</h2>
-              </div>
+              <h2>3. Sumatif Tengah Semester (STS)</h2>
               <button id="btnSaveSts" class="btn btn-primary">Simpan Nilai STS</button>
             </div>
             <div class="table-wrap">
@@ -630,9 +673,7 @@
         <section id="tab-asas" class="tab-panel hidden">
           <div class="card">
             <div class="card-head">
-              <div>
-                <h2>4. Asesmen Akhir Semester (ASAS)</h2>
-              </div>
+              <h2>4. Asesmen Akhir Semester (ASAS)</h2>
               <button id="btnSaveAsas" class="btn btn-primary">Simpan Nilai ASAS</button>
             </div>
             <div class="table-wrap">
@@ -674,29 +715,18 @@
   <script src="api.js"></script>
   <script>
     (() => {
-      const DEMO_KEY = "sipenilai_demo_db_v1";
+      const DEMO_KEY = "sipenilai_demo_db_v2";
       let isDemoMode = false;
       let currentUser = null;
 
+      // Kosongkan contoh sekolah & siswa agar diisi oleh Admin/Guru
       const defaultDb = () => ({
-        sekolah: [
-          { school_id: "SCH-01", nama: "SD Negeri Inpres Sentani", npsn: "60301001", jenjang: "SD", kab: "Jayapura", kepsek: "Bpk. Markus" },
-          { school_id: "SCH-02", nama: "SMP Negeri 1 Wamena", npsn: "60302002", jenjang: "SMP", kab: "Jayawijaya", kepsek: "Ibu Maria" }
-        ],
-        siswa: [
-          { siswa_id: "S-1", school_id: "SCH-01", jenjang: "SD", kelas: "4", rombel: "A", nisn: "001", nama: "Yohanes Wenda", jk: "L" },
-          { siswa_id: "S-2", school_id: "SCH-01", jenjang: "SD", kelas: "4", rombel: "A", nisn: "002", nama: "Martha Kogoya", jk: "P" }
-        ],
+        sekolah: [],
+        siswa: [],
         kalender: {},
-        prota: [
-          { id: "TP-1", school_id: "SCH-01", jenjang: "SD", kelas: "4", rombel: "A", semester: "Ganjil (1)", mapel: "Matematika", urutan: 1, tp: "Memahami bilangan cacah sampai 10.000", jp: 24, minggu: 6, kktp: 70 },
-          { id: "TP-2", school_id: "SCH-01", jenjang: "SD", kelas: "4", rombel: "A", semester: "Ganjil (1)", mapel: "Matematika", urutan: 2, tp: "Menyelesaikan operasi hitung penjumlahan & pengurangan", jp: 24, minggu: 6, kktp: 70 }
-        ],
-        bankMapel: [
-          { id: "TP-1", school_id: "SCH-01", jenjang: "SD", kelas: "4", rombel: "A", semester: "Ganjil (1)", mapel: "Matematika", tp: "Memahami bilangan cacah sampai 10.000", jp: 24, kktp: 70 },
-          { id: "TP-2", school_id: "SCH-01", jenjang: "SD", kelas: "4", rombel: "A", semester: "Ganjil (1)", mapel: "Matematika", tp: "Menyelesaikan operasi hitung penjumlahan & pengurangan", jp: 24, kktp: 70 }
-        ],
-        selectedTpIds: ["TP-1"],
+        prota: [],
+        bankMapel: [],
+        selectedTpIds: [],
         nilaiAwal: {},
         nilaiPh: {},
         nilaiSts: {},
@@ -725,11 +755,44 @@
         el._t = setTimeout(() => el.classList.add("hidden"), 3200);
       }
 
+      function switchTab(tabName) {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        document.getElementById("tab-" + tabName)?.classList.remove("hidden");
+        document.getElementById("sidebar").classList.remove("open");
+      }
+
+      function buildDashboardMenuShortcuts() {
+        const isAdmin = currentUser?.role === APP_CONFIG.ROLES.ADMIN;
+        const items = [
+          { tab: "sekolah", title: "Data Sekolah", desc: "Kelola sekolah SD–SMA", admin: false },
+          { tab: "siswa", title: "Data Siswa & Rombel", desc: "Input siswa per kelas", admin: false },
+          { tab: "perencanaan", title: "CP → TP/ATP & Prota", desc: "Susun perencanaan admin", admin: true },
+          { tab: "kalender", title: "Kalender Akademik", desc: "Atur minggu efektif", admin: true },
+          { tab: "protaView", title: "Prota & Prosem", desc: "Tabel Prota, Sem 1 & Sem 2", admin: false },
+          { tab: "bankMapel", title: "Bank_Data_Mapel", desc: "Sumber deskripsi TP", admin: false },
+          { tab: "dataMapel", title: "Data_Mapel", desc: "Centang TP yang diajarkan", admin: false },
+          { tab: "asesmenAwal", title: "1. Asesmen Awal", desc: "Deteksi siswa pantauan", admin: false },
+          { tab: "penilaianHarian", title: "2. Penilaian Harian", desc: "Input nilai per TP", admin: false },
+          { tab: "sts", title: "3. Nilai STS", desc: "Sumatif Tengah Semester", admin: false },
+          { tab: "asas", title: "4. Nilai ASAS", desc: "Asesmen Akhir Semester", admin: false },
+          { tab: "rapor", title: "5. Rapor & Cetak", desc: "Rekap nilai akhir rapor", admin: false }
+        ].filter(i => !i.admin || isAdmin);
+
+        document.getElementById("dashboardMenuGrid").innerHTML = items.map(i =>
+          `<button type="button" class="menu-tile" data-jump="${i.tab}"><strong>${i.title}</strong><span>${i.desc}</span></button>`
+        ).join("");
+
+        document.querySelectorAll(".menu-tile").forEach(btn => {
+          btn.addEventListener("click", () => switchTab(btn.dataset.jump));
+        });
+      }
+
       function getCtx() {
         const jenjang = document.getElementById("ctxJenjang").value;
         const kelas = document.getElementById("ctxKelas").value;
         return {
-          school_id: document.getElementById("ctxSekolah").value || "SCH-01",
+          school_id: document.getElementById("ctxSekolah").value || "",
           jenjang,
           kelas,
           rombel: (document.getElementById("ctxRombel").value || "A").trim().toUpperCase(),
@@ -750,7 +813,13 @@
 
       function populateSekolahSelect() {
         const sel = document.getElementById("ctxSekolah");
+        if (!db.sekolah.length) {
+          sel.innerHTML = `<option value="">(Belum ada sekolah)</option>`;
+          return;
+        }
+        const prev = sel.value;
         sel.innerHTML = db.sekolah.map(s => `<option value="${s.school_id}">${s.nama} (${s.jenjang})</option>`).join("");
+        if (prev && db.sekolah.some(s => s.school_id === prev)) sel.value = prev;
       }
 
       function applyRoleUI() {
@@ -762,6 +831,7 @@
         document.getElementById("modeBadge").textContent = isDemoMode
           ? "Mode Demo Lokal (API belum terhubung)"
           : "Terhubung ke Google Apps Script";
+        buildDashboardMenuShortcuts();
       }
 
       function renderAll() {
@@ -769,9 +839,22 @@
         const siswaList = db.siswa.filter(s =>
           s.school_id === ctx.school_id && s.jenjang === ctx.jenjang && String(s.kelas) === String(ctx.kelas)
         );
-        const protaList = db.prota.filter(p =>
-          p.school_id === ctx.school_id && p.jenjang === ctx.jenjang && String(p.kelas) === String(ctx.kelas) && p.semester === ctx.semester
+        const protaAll = db.prota.filter(p =>
+          p.school_id === ctx.school_id && p.jenjang === ctx.jenjang && String(p.kelas) === String(ctx.kelas)
         );
+
+        // Filter mapel untuk Prota & Prosem
+        const mapelOptions = [...new Set(protaAll.map(p => p.mapel))];
+        const selMapel = document.getElementById("filterProtaMapel");
+        const prevMapel = selMapel.value;
+        selMapel.innerHTML = `<option value="ALL">Semua Mapel</option>` +
+          mapelOptions.map(m => `<option value="${m}">${m}</option>`).join("");
+        selMapel.value = mapelOptions.includes(prevMapel) ? prevMapel : "ALL";
+
+        const protaFiltered = selMapel.value === "ALL"
+          ? protaAll
+          : protaAll.filter(p => p.mapel === selMapel.value);
+
         const bankList = db.bankMapel.filter(b =>
           b.school_id === ctx.school_id && b.jenjang === ctx.jenjang && String(b.kelas) === String(ctx.kelas) && b.semester === ctx.semester
         );
@@ -801,9 +884,9 @@
           : `<tr><td colspan="5" class="muted">Belum ada siswa dengan nilai Asesmen Awal di bawah KKTP.</td></tr>`;
 
         // Sekolah table
-        document.getElementById("sekolahTableBody").innerHTML = db.sekolah.map(s =>
-          `<tr><td>${s.school_id}</td><td>${s.nama}</td><td>${s.npsn || "-"}</td><td>${s.jenjang}</td><td>${s.kab || "-"}</td></tr>`
-        ).join("");
+        document.getElementById("sekolahTableBody").innerHTML = db.sekolah.length
+          ? db.sekolah.map(s => `<tr><td>${s.school_id}</td><td>${s.nama}</td><td>${s.npsn || "-"}</td><td>${s.jenjang}</td><td>${s.kab || "-"}</td></tr>`).join("")
+          : `<tr><td colspan="5" class="muted">Belum ada data sekolah. Silakan tambah lewat form atau Spreadsheet.</td></tr>`;
 
         // Siswa table
         document.getElementById("siswaTableBody").innerHTML = siswaList.length
@@ -817,17 +900,29 @@
           ? `TA ${kal.ta} • ${kal.mingguEfektif} minggu efektif (${ctx.semester}).`
           : "Belum ada kalender tersimpan untuk konteks aktif (default: 16 minggu efektif).";
 
-        // Prota
-        document.getElementById("protaTableBody").innerHTML = protaList.length
-          ? protaList.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.semester}</td><td>${p.tp}</td><td>${p.jp} JP</td><td>${p.minggu} minggu</td></tr>`).join("")
-          : `<tr><td colspan="6" class="muted">Belum ada Prota/Prosem.</td></tr>`;
+        // PROTA (Tahunan)
+        document.getElementById("protaTableBody").innerHTML = protaFiltered.length
+          ? protaFiltered.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${p.jp * 2} JP</td><td>${p.minggu * 2} minggu</td></tr>`).join("")
+          : `<tr><td colspan="5" class="muted">Belum ada data PROTA.</td></tr>`;
+
+        // PROSEM Semester 1 (Ganjil)
+        const sem1 = protaFiltered.filter(p => String(p.semester).includes("Ganjil") || String(p.semester).includes("1"));
+        document.getElementById("prosem1TableBody").innerHTML = sem1.length
+          ? sem1.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${p.jp} JP</td><td>${p.minggu} minggu</td></tr>`).join("")
+          : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 1.</td></tr>`;
+
+        // PROSEM Semester 2 (Genap)
+        const sem2 = protaFiltered.filter(p => String(p.semester).includes("Genap") || String(p.semester).includes("2"));
+        document.getElementById("prosem2TableBody").innerHTML = sem2.length
+          ? sem2.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${p.jp} JP</td><td>${p.minggu} minggu</td></tr>`).join("")
+          : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 2.</td></tr>`;
 
         // Bank Mapel
         document.getElementById("bankMapelBody").innerHTML = bankList.length
           ? bankList.map(b => `<tr><td>${b.id}</td><td>${b.jenjang} ${b.kelas}</td><td>${b.semester}</td><td>${b.mapel}</td><td>${b.tp}</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Bank_Data_Mapel kosong.</td></tr>`;
 
-        // Data Mapel (checkbox TP)
+        // Data Mapel
         document.getElementById("dataMapelBody").innerHTML = bankList.length
           ? bankList.map(b => {
               const checked = db.selectedTpIds.includes(b.id) ? "checked" : "";
@@ -852,12 +947,7 @@
               : Number(val) < kktp
                 ? `<span class="tag-pantau">DIPANTAU</span>`
                 : `<span class="tag-aman">MEMADAI</span>`;
-            awalRows.push(`<tr>
-              <td>${s.nama}</td>
-              <td><strong>${tp.mapel}</strong> — ${tp.tp}</td>
-              <td style="width:120px;"><input type="number" min="0" max="100" class="inp-awal" data-key="${key}" value="${val}" /></td>
-              <td>${status}</td>
-            </tr>`);
+            awalRows.push(`<tr><td>${s.nama}</td><td><strong>${tp.mapel}</strong> — ${tp.tp}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-awal" data-key="${key}" value="${val}" /></td><td>${status}</td></tr>`);
           });
         });
         document.getElementById("awalTableBody").innerHTML = awalRows.join("") || `<tr><td colspan="4" class="muted">Centang TP di Data_Mapel terlebih dahulu.</td></tr>`;
@@ -870,17 +960,11 @@
             const val = db.nilaiPh[key] ?? "";
             const kktp = tp.kktp || APP_CONFIG.DEFAULT_KKTP;
             const dipantau = db.nilaiAwal[key] !== undefined && Number(db.nilaiAwal[key]) < kktp;
-            phRows.push(`<tr>
-              <td>${s.nama}</td>
-              <td><strong>${tp.mapel}</strong> — ${tp.tp}</td>
-              <td style="width:120px;"><input type="number" min="0" max="100" class="inp-ph" data-key="${key}" value="${val}" /></td>
-              <td>${dipantau ? `<span class="tag-pantau">Pantauan Khusus</span>` : `-`}</td>
-            </tr>`);
+            phRows.push(`<tr><td>${s.nama}</td><td><strong>${tp.mapel}</strong> — ${tp.tp}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-ph" data-key="${key}" value="${val}" /></td><td>${dipantau ? `<span class="tag-pantau">Pantauan Khusus</span>` : `-`}</td></tr>`);
           });
         });
         document.getElementById("phTableBody").innerHTML = phRows.join("") || `<tr><td colspan="4" class="muted">Centang TP di Data_Mapel terlebih dahulu.</td></tr>`;
 
-        // Mapel unik aktif untuk STS, ASAS, Rapor
         const mapelUnik = [...new Set(aktifTp.map(t => t.mapel))];
 
         // STS
@@ -930,14 +1014,12 @@
       document.getElementById("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const username = document.getElementById("loginUsername").value.trim();
-        const password = document.getElementById("loginPassword").value;
         const fallbackRole = document.getElementById("loginRoleHint").value;
-
         const apiConfigured = APP_CONFIG.API_URL && !APP_CONFIG.API_URL.includes("GANTI_DENGAN_DEPLOYMENT_ID_ANDA");
 
         if (apiConfigured) {
           try {
-            currentUser = await SipenilaiAPI.login(username, password);
+            currentUser = await SipenilaiAPI.login(username, document.getElementById("loginPassword").value);
             isDemoMode = false;
           } catch (err) {
             toast(`API gagal (${err.message}). Masuk ke Mode Demo Lokal.`);
@@ -963,22 +1045,13 @@
         location.reload();
       });
 
-      // Navigation
       document.querySelectorAll(".nav-btn[data-tab]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
-          document.getElementById("tab-" + btn.dataset.tab).classList.remove("hidden");
-          document.getElementById("sidebar").classList.remove("open");
-        });
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
       });
-
       document.getElementById("menuToggle").addEventListener("click", () => {
         document.getElementById("sidebar").classList.toggle("open");
       });
 
-      // Context changes
       ["ctxSekolah", "ctxJenjang", "ctxKelas", "ctxRombel", "ctxSemester"].forEach(id => {
         document.getElementById(id).addEventListener("change", () => {
           populateKelasOptions();
@@ -986,7 +1059,8 @@
         });
       });
 
-      // Forms
+      document.getElementById("filterProtaMapel").addEventListener("change", renderAll);
+
       document.getElementById("sekolahForm").addEventListener("submit", (e) => {
         e.preventDefault();
         db.sekolah.push({
@@ -1007,6 +1081,7 @@
       document.getElementById("siswaForm").addEventListener("submit", (e) => {
         e.preventDefault();
         const ctx = getCtx();
+        if (!ctx.school_id) return toast("Tambahkan Data Sekolah terlebih dahulu.");
         db.siswa.push({
           siswa_id: "S-" + Date.now().toString().slice(-5),
           school_id: ctx.school_id,
@@ -1038,6 +1113,7 @@
       document.getElementById("cpForm").addEventListener("submit", (e) => {
         e.preventDefault();
         const ctx = getCtx();
+        if (!ctx.school_id) return toast("Tambahkan Data Sekolah terlebih dahulu.");
         const mapel = document.getElementById("cpMapel").value.trim();
         const jpTotal = Number(document.getElementById("cpJp").value || 144);
         const kktp = Number(document.getElementById("cpKktp").value || 70);
