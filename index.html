@@ -855,7 +855,7 @@
             <div class="table-wrap">
               <table>
                 <thead>
-                  <tr><th>Siswa</th><th>Mapel</th><th>Tujuan Pembelajaran (TP)</th><th>KKTP</th><th>Nilai Awal</th><th>Status Pantauan</th></tr>
+                  <tr><th>Siswa</th><th>Mapel</th><th>Tujuan Pembelajaran (TP)</th><th>KKTP</th><th>Nilai Awal</th><th>Status Pantauan</th><th style="min-width:240px;">Deskripsi</th></tr>
                 </thead>
                 <tbody id="awalTableBody"></tbody>
               </table>
@@ -880,7 +880,7 @@
             <div class="table-wrap">
               <table>
                 <thead>
-                  <tr><th>Siswa</th><th>Mapel</th><th>Tujuan Pembelajaran (TP)</th><th>Nilai Awal</th><th>Nilai PH</th><th>Perkembangan</th></tr>
+                  <tr><th>Siswa</th><th>Mapel</th><th>Tujuan Pembelajaran (TP)</th><th>Nilai Awal</th><th>Nilai PH</th><th>Perkembangan</th><th style="min-width:240px;">Deskripsi</th></tr>
                 </thead>
                 <tbody id="phTableBody"></tbody>
               </table>
@@ -994,7 +994,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261226-2"></script>
+  <script src="config.js?v=20261226-3"></script>
   <script src="api.js?v=20261226-3"></script>
   <script>
     (() => {
@@ -1341,18 +1341,22 @@
       }
 
       function deskripsiTp(nama, nilai, tp) {
-        const tingkat = nilai < APP_CONFIG.DEFAULT_KKTP ? "belum menguasai"
-          : (nilai > APP_CONFIG.NILAI_SANGAT_BAIK ? "sangat menguasai" : "sudah menguasai");
+        const tingkat = nilai >= APP_CONFIG.NILAI_SANGAT_BAIK ? "sangat menguasai dalam"
+          : nilai >= APP_CONFIG.NILAI_BAIK ? "menguasai dalam"
+          : nilai >= APP_CONFIG.DEFAULT_KKTP ? "cukup menguasai dalam"
+          : "perlu penguatan dalam";
         let isi = String(tp || "").replace(/^TP\s*\d+\s*[:.]\s*/i, "").replace(/\.+$/, "").trim();
         // hindari kalimat ganda seperti "menguasai Menguasai ..."
         if (/^menguasai\s+/i.test(isi)) isi = isi.replace(/^menguasai\s+/i, "");
-        else if (/^me/i.test(isi)) isi = "kemampuan " + isi.charAt(0).toLowerCase() + isi.slice(1);
+        else if (/^me/i.test(isi)) isi = isi.charAt(0).toLowerCase() + isi.slice(1);
         return `Ananda ${nama} ${tingkat} ${isi}.`;
       }
 
       function statusNilai(nilai) {
         if (nilai < APP_CONFIG.DEFAULT_KKTP) return `<span class="tag-pantau">DIPANTAU</span>`;
-        return `<span class="tag-aman">${nilai > APP_CONFIG.NILAI_SANGAT_BAIK ? "SANGAT BAIK" : "TUNTAS"}</span>`;
+        const label = nilai >= APP_CONFIG.NILAI_SANGAT_BAIK ? "SANGAT MENGUASAI"
+          : nilai >= APP_CONFIG.NILAI_BAIK ? "MENGUASAI" : "CUKUP MENGUASAI";
+        return `<span class="tag-aman">${label}</span>`;
       }
 
       function renderUsersTable() {
@@ -1649,11 +1653,12 @@
                 <td>${kktp}</td>
                 <td style="width:110px;"><input type="number" min="0" max="100" class="inp-awal" data-siswa="${escapeHtml(s.siswa_id)}" data-tp="${escapeHtml(tp.id)}" data-mapel="${escapeHtml(tp.mapel)}" data-kktp="${kktp}" value="${escapeHtml(val)}" /></td>
                 <td>${status}</td>
+                <td class="desk" data-nama="${escapeHtml(s.nama)}" data-isi="${escapeHtml(tp.tp)}">${val === "" ? "-" : escapeHtml(deskripsiTp(s.nama, Number(val), tp.tp))}</td>
               </tr>
             `);
           });
         });
-        document.getElementById("awalTableBody").innerHTML = awalRows.join("") || `<tr><td colspan="6" class="muted">Pilih &amp; simpan TP di Data_Mapel terlebih dahulu.</td></tr>`;
+        document.getElementById("awalTableBody").innerHTML = awalRows.join("") || `<tr><td colspan="7" class="muted">Pilih &amp; simpan TP di Data_Mapel terlebih dahulu.</td></tr>`;
 
         const phRows = [];
         siswaList.forEach(s => {
@@ -1678,11 +1683,12 @@
                 <td>${awalVal !== undefined && awalVal !== "" ? escapeHtml(awalVal) : "-"}</td>
                 <td style="width:110px;"><input type="number" min="0" max="100" class="inp-ph" data-siswa="${escapeHtml(s.siswa_id)}" data-tp="${escapeHtml(tp.id)}" data-mapel="${escapeHtml(tp.mapel)}" value="${escapeHtml(phVal)}" /></td>
                 <td>${prog}</td>
+                <td class="desk" data-nama="${escapeHtml(s.nama)}" data-isi="${escapeHtml(tp.tp)}">${phVal === "" ? "-" : escapeHtml(deskripsiTp(s.nama, Number(phVal), tp.tp))}</td>
               </tr>
             `);
           });
         });
-        document.getElementById("phTableBody").innerHTML = phRows.join("") || `<tr><td colspan="6" class="muted">Pilih &amp; simpan TP di Data_Mapel terlebih dahulu.</td></tr>`;
+        document.getElementById("phTableBody").innerHTML = phRows.join("") || `<tr><td colspan="7" class="muted">Pilih &amp; simpan TP di Data_Mapel terlebih dahulu.</td></tr>`;
 
         const stsRows = [];
         siswaList.forEach(s => {
@@ -1893,6 +1899,15 @@
       }
 
       // Event Listeners
+      // Deskripsi mengikuti nilai yang sedang diketik
+      document.addEventListener("input", (e) => {
+        if (!e.target.matches?.(".inp-awal, .inp-ph")) return;
+        const cell = e.target.closest("tr").querySelector(".desk");
+        cell.textContent = e.target.value === ""
+          ? "-"
+          : deskripsiTp(cell.dataset.nama, Number(e.target.value), cell.dataset.isi);
+      });
+
       ["input", "change"].forEach(type => {
         document.getElementById("tab-rapor").addEventListener(type, (e) => {
           const isian = Object.values(RAPOR_FIELDS).includes(e.target.id) || e.target.closest("#raporEkskulBody");
