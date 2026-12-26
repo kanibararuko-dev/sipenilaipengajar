@@ -340,25 +340,18 @@
     }
     .ttd-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 18px;
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas: "ortu wali" "kepsek kepsek";
+      gap: 18px 24px;
       margin-top: 22px;
       font-size: 13px;
       text-align: center;
+      break-inside: avoid;
     }
+    .ttd-ortu { grid-area: ortu; }
+    .ttd-wali { grid-area: wali; }
+    .ttd-kepsek { grid-area: kepsek; }
     .ttd-space { height: 64px; }
-    .doc-stamp {
-      margin-top: 14px;
-      font-size: 11.5px;
-      color: var(--muted);
-      border-top: 1px dashed var(--border);
-      padding-top: 8px;
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
     .toast {
       position: fixed;
       right: 20px;
@@ -378,15 +371,42 @@
       .sidebar { position: fixed; left: -280px; width: 265px; z-index: 50; transition: left 0.2s; }
       .sidebar.open { left: 0; }
       .menu-toggle { display: inline-flex; }
-      .grid-2, .grid-3, .grid-4, .doc-meta-grid, .ttd-grid { grid-template-columns: 1fr; }
+      .grid-2, .grid-3, .grid-4, .doc-meta-grid { grid-template-columns: 1fr; }
     }
 
+    #printArea { display: none; }
+    .print-choice { border: 1px solid var(--border); border-radius: 12px; padding: 20px; width: 280px; }
+    .print-choice .btn { width: 100%; margin-top: 8px; }
+
+    /* margin 0 = header/footer bawaan browser (tanggal, judul, alamat web) tidak ikut tercetak */
+    @page { size: A4; margin: 0; }
+
     @media print {
-      .sidebar, .topbar, .no-print, .toast { display: none !important; }
+      body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .sidebar, .topbar, .no-print, .toast, .print-choice { display: none !important; }
       .app-shell { display: block; }
-      .content { padding: 0; max-width: 100%; }
-      .table-wrap { max-height: none; overflow: visible; border: 1px solid #444; }
-      .card { box-shadow: none; border: 1px solid #666; break-inside: avoid; }
+      .content { padding: 12mm; max-width: 100%; }
+      .table-wrap { max-height: none; overflow: visible; border: 0; border-radius: 0; }
+      .card { box-shadow: none; border: 0; padding: 0; }
+
+      body.printing #appShell { display: none !important; }
+      body.printing #printArea { display: block; font-size: 12px; }
+      .print-page { width: 100%; border-collapse: collapse; }
+      .print-page > thead > tr > td, .print-page > tfoot > tr > td,
+      .print-page > tbody > tr > td { border: 0; padding: 0 12mm; }
+      .print-space { height: 10mm; }
+      #printArea .section-banner { margin: 7px 0 4px; padding: 3px 8px; }
+      #printArea .card { margin: 0; }
+      #printArea .doc-meta-grid { margin-bottom: 8px; gap: 2px 24px; }
+      #printArea .ttd-grid { margin-top: 12px; gap: 8px 24px; font-size: 12px; }
+      #printArea .ttd-space { height: 48px; }
+      #printArea h2 { margin: 0 0 10px; font-size: 16px; text-align: center; }
+      #printArea table:not(.print-page) th, #printArea table:not(.print-page) td { border: 1px solid #555; padding: 3px 7px; }
+      #printArea th { position: static; }
+      #printArea tr { break-inside: avoid; }
+      #printArea .doc-meta-grid { grid-template-columns: 1fr 1fr; border: 0; background: none; padding: 0; }
+      #printArea .grid-2 { grid-template-columns: 1fr 1fr; }
+      #printArea .print-value { white-space: pre-wrap; overflow-wrap: anywhere; }
     }
   </style>
 </head>
@@ -764,7 +784,7 @@
                 <select id="filterProtaMapel" style="width:auto; padding:7px 10px;">
                   <option value="ALL">Semua Mapel</option>
                 </select>
-                <button class="btn btn-outline btn-sm" onclick="window.print()">Cetak</button>
+                <button type="button" id="btnPrintProta" class="btn btn-outline btn-sm">Cetak</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -932,7 +952,7 @@
                 <select id="raporSiswaSelect" style="width:auto; padding:7px 10px;"></select>
                 <button id="btnSaveRaporTambahan" class="btn btn-primary btn-sm">Simpan Isian Rapor</button>
                 <button id="btnRecalcRapor" class="btn btn-warn btn-sm">Hitung &amp; Simpan ke Sheet Rapor</button>
-                <button class="btn btn-outline btn-sm" onclick="window.print()">Cetak Rapor</button>
+                <button type="button" id="btnPrintRapor" class="btn btn-outline btn-sm">Cetak Rapor</button>
               </div>
             </div>
 
@@ -991,6 +1011,15 @@
       </main>
     </div>
   </div>
+
+  <dialog id="printChoice" class="print-choice">
+    <strong>Cetak yang mana?</strong>
+    <button type="button" class="btn btn-primary" data-print="prota">PROTA</button>
+    <button type="button" class="btn btn-primary" data-print="prosem1">PROSEM Semester 1</button>
+    <button type="button" class="btn btn-primary" data-print="prosem2">PROSEM Semester 2</button>
+    <button type="button" class="btn btn-outline" data-print="">Batal</button>
+  </dialog>
+  <div id="printArea"></div>
 
   <div id="toast" class="toast hidden"></div>
 
@@ -1197,10 +1226,6 @@
       }
 
       function buildTtdHtml(sk, ctx, labelJabatanKanan) {
-        const nowStr = new Date().toLocaleString("id-ID", {
-          day: "2-digit", month: "long", year: "numeric",
-          hour: "2-digit", minute: "2-digit", second: "2-digit"
-        });
         const tempatTgl = (sk && sk.tempat_tanggal_rapor) || `Jayapura, ${new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })}`;
         const waliNama = (sk && sk.wali_kelas) || "______________________";
         const waliNip = (sk && sk.nip_wali_kelas) ? `NIP. ${sk.nip_wali_kelas}` : "";
@@ -1209,27 +1234,23 @@
 
         return `
           <div class="ttd-grid">
-            <div>
-              <div>Orang Tua / Wali Murid,</div>
+            <div class="ttd-ortu">
+              <div>&nbsp;<br/>Orang Tua / Wali Murid,</div>
               <div class="ttd-space"></div>
               <div>______________________</div>
             </div>
-            <div>
+            <div class="ttd-kepsek">
               <div>Mengetahui,<br/>Kepala Sekolah</div>
               <div class="ttd-space"></div>
               <div><strong>${escapeHtml(kepsekNama)}</strong></div>
               <div class="muted">${escapeHtml(kepsekNip)}</div>
             </div>
-            <div>
+            <div class="ttd-wali">
               <div>${escapeHtml(tempatTgl)}<br/>${escapeHtml(labelJabatanKanan || `Wali Kelas ${ctx.kelas}`)}</div>
               <div class="ttd-space"></div>
               <div><strong>${escapeHtml(waliNama)}</strong></div>
               <div class="muted">${escapeHtml(waliNip)}</div>
             </div>
-          </div>
-          <div class="doc-stamp">
-            <span>Sekolah: ${escapeHtml((sk && sk.nama) || "-")} • Fase ${escapeHtml((sk && sk.fase) || "-")} • ${escapeHtml(ctx.semester)} • TA ${escapeHtml((sk && sk.tahun_ajaran) || "2026/2027")}</span>
-            <span>Dibuat / Disahkan: ${escapeHtml(nowStr)}</span>
           </div>
         `;
       }
@@ -1569,8 +1590,9 @@
           ? `TA ${kal.ta} • ${kal.minggu_efektif} minggu efektif (${ctx.semester}).`
           : "Belum ada kalender tersimpan untuk konteks aktif (default: 16 minggu efektif).";
 
-        document.getElementById("protaTableBody").innerHTML = protaFiltered.length
-          ? protaFiltered.map(p => `<tr><td>ATP-${escapeHtml(p.urutan)}</td><td>${escapeHtml(p.mapel)}</td><td>${escapeHtml(p.tp)}</td><td>${Number(p.jp) * 2} JP</td><td>${Number(p.minggu) * 2} minggu</td></tr>`).join("")
+        const protaTahunan = [...new Map(protaFiltered.map(p => [p.tp_id || p.id, p])).values()];
+        document.getElementById("protaTableBody").innerHTML = protaTahunan.length
+          ? protaTahunan.map(p => `<tr><td>ATP-${escapeHtml(p.urutan)}</td><td>${escapeHtml(p.mapel)}</td><td>${escapeHtml(p.tp)}</td><td>${Number(p.jp) * 2} JP</td><td>${Number(p.minggu) * 2} minggu</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada data PROTA.</td></tr>`;
 
         const sem1 = protaFiltered.filter(p => String(p.semester).includes("Ganjil") || String(p.semester).includes("1"));
@@ -1897,6 +1919,89 @@
           }
         }
       }
+
+      // ===== Cetak =====
+      let judulAsli = null;
+
+      // Salin bagian yang akan dicetak; kotak isian diubah jadi teks biasa agar tidak terpotong
+      function salinUntukCetak(el) {
+        const copy = el.cloneNode(true);
+        const asal = [...el.querySelectorAll("input, select, textarea")];
+        [...copy.querySelectorAll("input, select, textarea")].forEach((c, i) => {
+          const div = document.createElement("div");
+          div.className = "print-value";
+          div.textContent = asal[i].value || "-";
+          c.replaceWith(div);
+        });
+        copy.querySelectorAll(".no-print, button, .card-head .muted").forEach(x => x.remove());
+        return copy.innerHTML;
+      }
+
+      function siapkanCetak(jenis) {
+        const ctx = getCtx();
+        const sk = getActiveSekolah();
+        let isi = "";
+        let namaFile = "";
+
+        if (jenis === "rapor") {
+          const siswaId = document.getElementById("raporSiswaSelect").value;
+          const siswa = state.siswa.find(s => String(s.siswa_id) === String(siswaId));
+          if (!siswa) return false;
+          isi = salinUntukCetak(document.querySelector("#tab-rapor > .card"));
+          namaFile = `${siswa.nama} - Rapor Semester ${ctx.semester.startsWith("Ganjil") ? 1 : 2}`;
+        } else {
+          const kartu = document.querySelectorAll("#tab-protaView > .card");
+          const index = { prota: 0, prosem1: 1, prosem2: 2 }[jenis];
+          const judul = ["PROGRAM TAHUNAN (PROTA)", "PROGRAM SEMESTER 1 (GANJIL)", "PROGRAM SEMESTER 2 (GENAP)"][index];
+          const mapel = document.getElementById("filterProtaMapel").value;
+          const namaMapel = mapel === "ALL" ? "Semua Mapel" : mapel;
+          const tabel = salinUntukCetak(kartu[index].querySelector(".table-wrap"));
+          isi = `<h2>${judul}</h2>
+            <p>${escapeHtml((sk && sk.nama) || "")}<br/>Kelas ${escapeHtml(ctx.kelas)} • ${escapeHtml(namaMapel)} • TA ${escapeHtml((sk && sk.tahun_ajaran) || "2026/2027")}</p>
+            <div class="table-wrap">${tabel}</div>
+            ${buildTtdHtml(sk, ctx, `Wali Kelas ${ctx.kelas}`)}`;
+          namaFile = `${["PROTA", "PROSEM Semester 1", "PROSEM Semester 2"][index]} Kelas ${ctx.kelas} ${namaMapel}`;
+        }
+
+        document.getElementById("printArea").innerHTML = `
+          <table class="print-page">
+            <thead><tr><td><div class="print-space"></div></td></tr></thead>
+            <tbody><tr><td>${isi}</td></tr></tbody>
+            <tfoot><tr><td><div class="print-space"></div></td></tr></tfoot>
+          </table>`;
+        document.body.classList.add("printing");
+        // Judul halaman dipakai browser sebagai nama file PDF
+        if (judulAsli === null) judulAsli = document.title;
+        document.title = namaFile.replace(/[\\/:*?"<>|]+/g, " ").trim();
+        return true;
+      }
+
+      function selesaiCetak() {
+        document.body.classList.remove("printing");
+        document.getElementById("printArea").innerHTML = "";
+        if (judulAsli !== null) { document.title = judulAsli; judulAsli = null; }
+      }
+
+      function cetak(jenis) {
+        if (!siapkanCetak(jenis)) return toast("Pilih siswa terlebih dahulu.");
+        window.print();
+      }
+
+      window.addEventListener("afterprint", selesaiCetak);
+      // Cetak lewat Ctrl+P juga memakai tata letak dan nama file yang sama
+      window.addEventListener("beforeprint", () => {
+        if (document.body.classList.contains("printing") || !currentUser) return;
+        if (!document.getElementById("tab-rapor").classList.contains("hidden")) siapkanCetak("rapor");
+        else if (!document.getElementById("tab-protaView").classList.contains("hidden")) siapkanCetak("prota");
+      });
+      document.getElementById("btnPrintRapor").addEventListener("click", () => cetak("rapor"));
+      document.getElementById("btnPrintProta").addEventListener("click", () => document.getElementById("printChoice").showModal());
+      document.querySelectorAll("#printChoice [data-print]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.getElementById("printChoice").close();
+          if (btn.dataset.print) cetak(btn.dataset.print);
+        });
+      });
 
       // Event Listeners
       // Deskripsi mengikuti nilai yang sedang diketik
