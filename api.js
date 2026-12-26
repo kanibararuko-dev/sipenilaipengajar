@@ -196,6 +196,22 @@ const SipenilaiAPI = (() => {
     }
   }
 
+  function hasAnyData(boot) {
+    if (!boot || typeof boot !== "object") return false;
+    return [
+      boot.sekolah,
+      boot.siswa,
+      boot.kalender,
+      boot.prota,
+      boot.bankMapel,
+      boot.dataMapel,
+      boot.asesmenAwal,
+      boot.ph,
+      boot.sts,
+      boot.asas
+    ].some(arr => Array.isArray(arr) && arr.length > 0);
+  }
+
   async function bootstrap(filter = {}) {
     const session = getSession();
     const isAdmin = String(session?.role || "").toUpperCase() === "ADMIN";
@@ -210,11 +226,16 @@ const SipenilaiAPI = (() => {
       semester
     };
 
+    let bootData = null;
     try {
-      return await request("bootstrap.get", queryFilter, { cacheKey: "bootstrap_data" });
+      bootData = await request("bootstrap.get", queryFilter, { cacheKey: "bootstrap_data" });
     } catch (err) {
       if (err && err.isAuthError) throw err;
+    }
 
+    // Jika bootstrap.get gagal atau mengembalikan kosong untuk user yang punya scope sekolah,
+    // coba ambil ulang via endpoint *.list agar sinkronisasi tidak diam-diam kosong.
+    if (!bootData || (!hasAnyData(bootData) && reqSchool)) {
       const sekolahRows = await safeList(() => sekolah.list(), []);
       const activeSchoolId = reqSchool || (sekolahRows[0] ? normSchool(sekolahRows[0].school_id) : "");
 
@@ -256,9 +277,14 @@ const SipenilaiAPI = (() => {
         users: usersRows
       };
 
-      saveCache("bootstrap_data", combined);
-      return combined;
+      if (hasAnyData(combined) || !bootData) {
+        saveCache("bootstrap_data", combined);
+        return combined;
+      }
     }
+
+    saveCache("bootstrap_data", bootData);
+    return bootData;
   }
 
   const users = {
