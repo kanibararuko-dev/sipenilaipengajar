@@ -129,6 +129,7 @@ const SipenilaiAPI = (() => {
       return data.data;
     } catch (err) {
       clearTimeout(timer);
+      console.error(`[SIPENILAI API] action=${action}`, err);
 
       if (err && err.isAuthError) {
         throw err;
@@ -161,7 +162,61 @@ const SipenilaiAPI = (() => {
     clearCache();
   }
 
-  const bootstrap = (filter = {}) => request("bootstrap.get", filter, { cacheKey: "bootstrap_data" });
+  async function bootstrap(filter = {}) {
+    try {
+      return await request("bootstrap.get", filter, { cacheKey: "bootstrap_data" });
+    } catch (err) {
+      if (err && err.isAuthError) throw err;
+
+      const session = getSession();
+      const isAdmin = String(session?.role || "").toUpperCase() === "ADMIN";
+      const schoolId = filter?.school_id || "";
+      const semester = filter?.semester || "";
+
+      const sekolahRows = await sekolah.list();
+      const activeSchoolId = schoolId || (sekolahRows[0] ? String(sekolahRows[0].school_id) : "");
+
+      const [
+        siswaRows,
+        kalenderRows,
+        protaRows,
+        bankRows,
+        dataMapelRows,
+        awalRows,
+        phRows,
+        stsRows,
+        asasRows,
+        usersRows
+      ] = await Promise.all([
+        siswa.list({ school_id: activeSchoolId }),
+        kalender.list({ school_id: activeSchoolId, semester }),
+        protaProsem.list({ school_id: activeSchoolId }),
+        bankDataMapel.list({ school_id: activeSchoolId }),
+        dataMapel.list({ school_id: activeSchoolId }),
+        asesmenAwal.list({ school_id: activeSchoolId }),
+        penilaianHarian.list({ school_id: activeSchoolId }),
+        sts.list({ school_id: activeSchoolId }),
+        asas.list({ school_id: activeSchoolId }),
+        isAdmin ? users.list() : Promise.resolve([])
+      ]);
+
+      const combined = {
+        sekolah: sekolahRows || [],
+        siswa: siswaRows || [],
+        kalender: kalenderRows || [],
+        prota: protaRows || [],
+        bankMapel: bankRows || [],
+        dataMapel: dataMapelRows || [],
+        asesmenAwal: awalRows || [],
+        ph: phRows || [],
+        sts: stsRows || [],
+        asas: asasRows || [],
+        users: usersRows || []
+      };
+      saveCache("bootstrap_data", combined);
+      return combined;
+    }
+  }
 
   const users = {
     list: () => request("users.list", {}, { cacheKey: "users_list" }),
