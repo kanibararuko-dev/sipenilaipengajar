@@ -994,12 +994,15 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="config.js?v=20261226-1"></script>
-  <script src="api.js?v=20261226-1"></script>
+  <script src="api.js?v=20261226-2"></script>
   <script>
     (() => {
       let currentUser = null;
       let autoSyncEnabled = true;
-      let isSyncing = false;
+      let syncQueue = Promise.resolve();
+      let hasUnsaved = false;        // ada nilai/pilihan TP yang belum disimpan
+      let appliedSchoolId = null;    // sekolah yang nilai bawaannya sudah diterapkan
+      let contextChosen = false;     // kelas/rombel awal sudah disesuaikan dengan data siswa
 
       const state = {
         users: [],
@@ -1014,6 +1017,7 @@
         nilaiPh: {},
         nilaiSts: {},
         nilaiAsas: {},
+        nilaiRows: { awal: [], ph: [], sts: [], asas: [] },
         raporServer: []
       };
 
@@ -1138,7 +1142,8 @@
         }
 
         const sk = getActiveSekolah();
-        if (sk) {
+        if (sk && normSchool(sk.school_id) !== appliedSchoolId) {
+          appliedSchoolId = normSchool(sk.school_id);
           if (sk.jenjang) document.getElementById("ctxJenjang").value = sk.jenjang;
           if (sk.semester) document.getElementById("ctxSemester").value = sk.semester;
           populateKelasOptions();
@@ -1250,6 +1255,35 @@
           } catch (e) {}
         });
         return [...ids];
+      }
+
+      function buildNilaiMaps() {
+        const semester = document.getElementById("ctxSemester").value;
+        const toMap = (rows, field) => {
+          const map = {};
+          rows.filter(r => !r.semester || String(r.semester).trim() === semester)
+            .forEach(r => { map[`${r.siswa_id}_${r[field]}`] = r.nilai; });
+          return map;
+        };
+        state.nilaiAwal = toMap(state.nilaiRows.awal, "tp_id");
+        state.nilaiPh = toMap(state.nilaiRows.ph, "tp_id");
+        state.nilaiSts = toMap(state.nilaiRows.sts, "mapel");
+        state.nilaiAsas = toMap(state.nilaiRows.asas, "mapel");
+      }
+
+      function chooseInitialContext() {
+        if (contextChosen || !state.siswa.length) return;
+        contextChosen = true;
+        const ctx = getCtx();
+        const cocok = state.siswa.some(s =>
+          String(s.kelas).trim() === ctx.kelas && norm(s.rombel) === norm(ctx.rombel));
+        if (cocok) return;
+        const s = state.siswa[0];
+        if (s.jenjang) document.getElementById("ctxJenjang").value = s.jenjang;
+        populateKelasOptions();
+        document.getElementById("ctxKelas").value = String(s.kelas).trim();
+        document.getElementById("ctxRombel").value = s.rombel || "A";
+        populateKelasOptions();
       }
 
       function renderUsersTable() {
@@ -1676,9 +1710,14 @@
         document.getElementById("raporTtdBlock").innerHTML = buildTtdHtml(sk, ctx, `Wali Kelas ${ctx.kelas}`);
       }
 
-      async function loadAllData(silent = false) {
-        if (isSyncing) return;
-        isSyncing = true;
+      // Permintaan muat ulang diantrekan agar data lama tidak menimpa data yang baru disimpan
+      function loadAllData(silent = false, auto = false) {
+        const task = syncQueue.then(() => currentUser ? doLoadAllData(silent, auto) : undefined);
+        syncQueue = task.catch(() => {});
+        return task;
+      }
+
+      async function doLoadAllData(silent, auto) {
         const btnRefresh = document.getElementById("btnRefreshAll");
         if (btnRefresh) {
           btnRefresh.disabled = true;
@@ -1695,6 +1734,9 @@
             semester: prevCtx.semester
           });
 
+          // Jangan menimpa isian yang mulai diketik saat sinkron otomatis berjalan
+          if (auto && (hasUnsaved || isUserTyping())) return;
+
           state.sekolah = Array.isArray(boot.sekolah) ? boot.sekolah : state.sekolah;
           populateSekolahSelect();
 
@@ -1708,24 +1750,17 @@
           }
 
           state.dataMapelRows = Array.isArray(boot.dataMapel) ? boot.dataMapel : [];
-          state.selectedTpIds = computeSelectedTpIdsForContext(activeCtx);
-
           const awal = Array.isArray(boot.asesmenAwal) ? boot.asesmenAwal : [];
           const ph = Array.isArray(boot.ph) ? boot.ph : [];
           const sts = Array.isArray(boot.sts) ? boot.sts : [];
           const asas = Array.isArray(boot.asas) ? boot.asas : [];
 
-          state.nilaiAwal = {};
-          awal.forEach(r => { state.nilaiAwal[`${r.siswa_id}_${r.tp_id}`] = r.nilai; });
-
-          state.nilaiPh = {};
-          ph.forEach(r => { state.nilaiPh[`${r.siswa_id}_${r.tp_id}`] = r.nilai; });
-
-          state.nilaiSts = {};
-          sts.forEach(r => { state.nilaiSts[`${r.siswa_id}_${r.mapel}`] = r.nilai; });
-
-          state.nilaiAsas = {};
-          asas.forEach(r => { state.nilaiAsas[`${r.siswa_id}_${r.mapel}`] = r.nilai; });
+          state.nilaiRows = { awal, ph, sts, asas };
+          chooseInitialContext();
+          const ctxNow = getCtx();
+          state.selectedTpIds = computeSelectedTpIdsForContext(ctxNow);
+          buildNilaiMaps();
+          state.raporServer = [];
 
           try {
             if (activeCtx.school_id) {
@@ -1755,7 +1790,6 @@
           if (!silent) toast("Gagal memuat sebagian data: " + (err?.message || "Kesalahan jaringan."));
           throw err;
         } finally {
-          isSyncing = false;
           if (btnRefresh) {
             btnRefresh.disabled = false;
             btnRefresh.textContent = "Muat Ulang";
@@ -1796,6 +1830,14 @@
       }
 
       // Event Listeners
+      ["input", "change"].forEach(type => {
+        document.addEventListener(type, (e) => {
+          if (e.target.matches?.(".inp-awal, .inp-ph, .inp-sts, .inp-asas, .tp-check, .mapel-check, #chkSelectAllTp")) {
+            hasUnsaved = true;
+          }
+        });
+      });
+
       document.getElementById("loginForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         hideLoginError();
@@ -1838,14 +1880,14 @@
       document.getElementById("btnResetSekolah").addEventListener("click", resetSekolahForm);
 
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && currentUser && autoSyncEnabled && !isUserTyping()) {
-          loadAllData(true).catch(() => {});
+        if (document.visibilityState === "visible" && currentUser && autoSyncEnabled && !hasUnsaved && !isUserTyping()) {
+          loadAllData(true, true).catch(() => {});
         }
       });
 
       setInterval(() => {
-        if (document.visibilityState === "visible" && currentUser && autoSyncEnabled && !isUserTyping()) {
-          loadAllData(true).catch(() => {});
+        if (document.visibilityState === "visible" && currentUser && autoSyncEnabled && !hasUnsaved && !isUserTyping()) {
+          loadAllData(true, true).catch(() => {});
         }
       }, APP_CONFIG.AUTO_SYNC_INTERVAL_MS || 120000);
 
@@ -1882,9 +1924,17 @@
 
       ["ctxSekolah", "ctxJenjang", "ctxKelas", "ctxRombel", "ctxSemester"].forEach(id => {
         document.getElementById(id).addEventListener("change", () => {
+          hasUnsaved = false;
+          if (id === "ctxSekolah") {
+            populateSekolahSelect();
+            contextChosen = false;
+          }
           populateKelasOptions();
           state.selectedTpIds = computeSelectedTpIdsForContext(getCtx());
+          buildNilaiMaps();
+          state.raporServer = [];
           renderAll();
+          if (id === "ctxSekolah" || id === "ctxSemester") loadAllData(true).catch(() => {});
         });
       });
 
@@ -2040,6 +2090,7 @@
             mapel: "ALL",
             selected_tp_ids
           });
+          hasUnsaved = false;
           await loadAllData(true);
           toast("Pilihan Mapel & TP tersimpan dan langsung aktif di Asesmen Awal & PH.");
         } catch (err) {
@@ -2063,6 +2114,7 @@
           });
         try {
           await SipenilaiAPI.asesmenAwal.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
+          hasUnsaved = false;
           await loadAllData(true);
           toast("Asesmen Awal tersimpan.");
         } catch (err) {
@@ -2085,6 +2137,7 @@
           });
         try {
           await SipenilaiAPI.penilaianHarian.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
+          hasUnsaved = false;
           await loadAllData(true);
           toast("Penilaian Harian tersimpan.");
         } catch (err) {
@@ -2106,6 +2159,7 @@
           });
         try {
           await SipenilaiAPI.sts.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
+          hasUnsaved = false;
           await loadAllData(true);
           toast("Nilai STS tersimpan.");
         } catch (err) {
@@ -2127,6 +2181,7 @@
           });
         try {
           await SipenilaiAPI.asas.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
+          hasUnsaved = false;
           await loadAllData(true);
           toast("Nilai ASAS tersimpan.");
         } catch (err) {
