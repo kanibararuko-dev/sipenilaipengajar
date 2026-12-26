@@ -2,18 +2,11 @@
  * api.js
  * Layer Komunikasi Frontend <-> Google Apps Script (Kode.gs)
  * Aplikasi SIPENILAI
- * Versi Perbaikan Cache Berbasis Scope + Filter (school_id, semester)
  */
 
 const SipenilaiAPI = (() => {
   function normSchool(val) {
     return String(val ?? "").replace(/\s+/g, "").trim().toUpperCase();
-  }
-
-  function buildScopedCacheKey(baseKey, filter = {}) {
-    const school = normSchool(filter?.school_id) || "ALL";
-    const sem = String(filter?.semester || "ALL").trim() || "ALL";
-    return `${baseKey}__${school}__${sem}`;
   }
 
   function getConfig() {
@@ -212,36 +205,6 @@ const SipenilaiAPI = (() => {
     clearCache();
   }
 
-  async function safeList(fn, fallback = []) {
-    try {
-      const res = await fn();
-      return Array.isArray(res) ? res : fallback;
-    } catch (err) {
-      if (err && err.isAuthError) throw err;
-      return fallback;
-    }
-  }
-
-  function hasAnyData(boot) {
-    if (!boot || typeof boot !== "object") return false;
-    return [
-      boot.sekolah,
-      boot.siswa,
-      boot.kalender,
-      boot.prota,
-      boot.bankMapel,
-      boot.dataMapel,
-      boot.asesmenAwal,
-      boot.ph,
-      boot.sts,
-      boot.asas
-    ].some(arr => Array.isArray(arr) && arr.length > 0);
-  }
-
-  const admin = {
-    repairSchema: (target_school_id = "") => request("admin.repairSchema", { target_school_id })
-  };
-
   const users = {
     list: () => request("users.list", {}, { cacheKey: "users_list" }),
     save: async (item) => {
@@ -281,7 +244,7 @@ const SipenilaiAPI = (() => {
   };
 
   const siswa = {
-    list: (filter = {}) => request("siswa.list", filter, { cacheKey: buildScopedCacheKey("siswa_list", filter) }),
+    list: (filter = {}) => request("siswa.list", filter, { cacheKey: "siswa_list" }),
     save: async (item) => {
       const r = await request("siswa.save", item);
       clearCache("siswa_list");
@@ -303,7 +266,7 @@ const SipenilaiAPI = (() => {
   };
 
   const kalender = {
-    list: (filter = {}) => request("kalender.list", filter, { cacheKey: buildScopedCacheKey("kalender_list", filter) }),
+    list: (filter = {}) => request("kalender.list", filter, { cacheKey: "kalender_list" }),
     save: async (item) => {
       const r = await request("kalender.save", item);
       clearCache("kalender_list");
@@ -319,7 +282,7 @@ const SipenilaiAPI = (() => {
   };
 
   const protaProsem = {
-    list: (filter = {}) => request("prota.list", filter, { cacheKey: buildScopedCacheKey("prota_list", filter) }),
+    list: (filter = {}) => request("prota.list", filter, { cacheKey: "prota_list" }),
     generate: async (params) => {
       const r = await request("prota.generate", params);
       clearCache("prota_list");
@@ -336,11 +299,11 @@ const SipenilaiAPI = (() => {
   };
 
   const bankDataMapel = {
-    list: (filter = {}) => request("bankMapel.list", filter, { cacheKey: buildScopedCacheKey("bank_mapel_list", filter) })
+    list: (filter = {}) => request("bankMapel.list", filter, { cacheKey: "bank_mapel_list" })
   };
 
   const dataMapel = {
-    list: (filter = {}) => request("dataMapel.list", filter, { cacheKey: buildScopedCacheKey("data_mapel_list", filter) }),
+    list: (filter = {}) => request("dataMapel.list", filter, { cacheKey: "data_mapel_list" }),
     toggleMapelDanTP: async (payload) => {
       const r = await request("dataMapel.saveSelection", payload);
       clearCache("data_mapel_list");
@@ -350,7 +313,7 @@ const SipenilaiAPI = (() => {
   };
 
   const asesmenAwal = {
-    list: (filter = {}) => request("asesmenAwal.list", filter, { cacheKey: buildScopedCacheKey("awal_list", filter) }),
+    list: (filter = {}) => request("asesmenAwal.list", filter, { cacheKey: "awal_list" }),
     saveBatch: async (payload) => {
       const r = await request("asesmenAwal.saveBatch", payload);
       clearCache("awal_list");
@@ -361,7 +324,7 @@ const SipenilaiAPI = (() => {
   };
 
   const penilaianHarian = {
-    list: (filter = {}) => request("ph.list", filter, { cacheKey: buildScopedCacheKey("ph_list", filter) }),
+    list: (filter = {}) => request("ph.list", filter, { cacheKey: "ph_list" }),
     saveBatch: async (payload) => {
       const r = await request("ph.saveBatch", payload);
       clearCache("ph_list");
@@ -371,7 +334,7 @@ const SipenilaiAPI = (() => {
   };
 
   const sts = {
-    list: (filter = {}) => request("sts.list", filter, { cacheKey: buildScopedCacheKey("sts_list", filter) }),
+    list: (filter = {}) => request("sts.list", filter, { cacheKey: "sts_list" }),
     saveBatch: async (payload) => {
       const r = await request("sts.saveBatch", payload);
       clearCache("sts_list");
@@ -381,7 +344,7 @@ const SipenilaiAPI = (() => {
   };
 
   const asas = {
-    list: (filter = {}) => request("asas.list", filter, { cacheKey: buildScopedCacheKey("asas_list", filter) }),
+    list: (filter = {}) => request("asas.list", filter, { cacheKey: "asas_list" }),
     saveBatch: async (payload) => {
       const r = await request("asas.saveBatch", payload);
       clearCache("asas_list");
@@ -391,7 +354,7 @@ const SipenilaiAPI = (() => {
   };
 
   const rapor = {
-    get: (filter = {}) => request("rapor.get", filter, { cacheKey: buildScopedCacheKey("rapor_list", filter) }),
+    get: (filter = {}) => request("rapor.get", filter, { cacheKey: "rapor_list" }),
     hitungUlang: (payload) => request("rapor.recalculate", payload)
   };
 
@@ -403,64 +366,15 @@ const SipenilaiAPI = (() => {
       ? normSchool(filter?.school_id)
       : (sessionSchool && sessionSchool !== "ALL" ? sessionSchool : normSchool(filter?.school_id));
     const semester = String(filter?.semester || "").trim();
-    const force = Boolean(filter?.force);
 
     const queryFilter = {
       school_id: reqSchool,
       semester
     };
-    const cacheKey = buildScopedCacheKey("bootstrap_data", queryFilter);
 
-    if (force) {
-      clearCache("bootstrap_data");
-    }
-
-    let bootData = null;
-    try {
-      bootData = await request("bootstrap.get", queryFilter, { cacheKey });
-    } catch (err) {
-      if (err && err.isAuthError) throw err;
-    }
-
-    if (bootData && (hasAnyData(bootData) || !reqSchool)) {
-      saveCache(cacheKey, bootData);
-      return bootData;
-    }
-
-    const sekolahRows = await safeList(() => sekolah.list(), []);
-    const activeSchoolId = reqSchool || (sekolahRows[0] ? normSchool(sekolahRows[0].school_id) : "");
-
-    const siswaRows = await safeList(() => siswa.list({ school_id: activeSchoolId }), []);
-    const kalenderRows = await safeList(() => kalender.list({ school_id: activeSchoolId, semester }), []);
-    const protaRows = await safeList(() => protaProsem.list({ school_id: activeSchoolId }), []);
-    const bankRows = await safeList(() => bankDataMapel.list({ school_id: activeSchoolId }), []);
-    const dataMapelRows = await safeList(() => dataMapel.list({ school_id: activeSchoolId }), []);
-
-    const [awalRows, phRows, stsRows, asasRows] = await Promise.all([
-      safeList(() => asesmenAwal.list({ school_id: activeSchoolId }), []),
-      safeList(() => penilaianHarian.list({ school_id: activeSchoolId }), []),
-      safeList(() => sts.list({ school_id: activeSchoolId }), []),
-      safeList(() => asas.list({ school_id: activeSchoolId }), [])
-    ]);
-
-    const usersRows = isAdmin ? await safeList(() => users.list(), []) : [];
-
-    const combined = {
-      sekolah: sekolahRows,
-      siswa: siswaRows,
-      kalender: kalenderRows,
-      prota: protaRows,
-      bankMapel: bankRows,
-      dataMapel: dataMapelRows,
-      asesmenAwal: awalRows,
-      ph: phRows,
-      sts: stsRows,
-      asas: asasRows,
-      users: usersRows
-    };
-
-    saveCache(cacheKey, combined);
-    return combined;
+    // Jika gagal, lempar error supaya layar tetap menampilkan data terakhir (bukan jadi kosong)
+    const bootData = await request("bootstrap.get", queryFilter, { cacheKey: "bootstrap_data" });
+    return bootData;
   }
 
   return {
@@ -474,7 +388,6 @@ const SipenilaiAPI = (() => {
     login,
     logout,
     bootstrap,
-    admin,
     users,
     sekolah,
     rombel,
