@@ -18,7 +18,10 @@ const APP_CONFIG = {
   AUTO_SYNC_INTERVAL_MS: 120000,
 
   // Batas KKTP default jika belum diatur pada TP
-  DEFAULT_KKTP: 70,
+  DEFAULT_KKTP: 60,
+
+  // Nilai di atas angka ini = "sangat menguasai"
+  NILAI_SANGAT_BAIK: 80,
 
   // Kunci penyimpanan lokal (localStorage)
   STORAGE_KEYS: {
