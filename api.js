@@ -87,7 +87,7 @@ const SipenilaiAPI = (() => {
   async function request(action, payload = {}, options = {}) {
     const {
       requireAuth = true,
-      timeout = Math.max(APP_CONFIG.REQUEST_TIMEOUT || 25000, 45000),
+      timeout = Math.max(APP_CONFIG.REQUEST_TIMEOUT || 60000, 45000),
       cacheKey = "",
       useCacheOnError = false
     } = options;
@@ -210,68 +210,6 @@ const SipenilaiAPI = (() => {
       boot.sts,
       boot.asas
     ].some(arr => Array.isArray(arr) && arr.length > 0);
-  }
-
-  async function bootstrap(filter = {}) {
-    const session = getSession();
-    const isAdmin = String(session?.role || "").toUpperCase() === "ADMIN";
-    const sessionSchool = normSchool(session?.school_id);
-    const reqSchool = isAdmin
-      ? normSchool(filter?.school_id)
-      : (sessionSchool && sessionSchool !== "ALL" ? sessionSchool : normSchool(filter?.school_id));
-    const semester = String(filter?.semester || "").trim();
-
-    const queryFilter = {
-      school_id: reqSchool,
-      semester
-    };
-
-    let bootData = null;
-    try {
-      bootData = await request("bootstrap.get", queryFilter, { cacheKey: "bootstrap_data" });
-    } catch (err) {
-      if (err && err.isAuthError) throw err;
-    }
-
-    if (bootData && (hasAnyData(bootData) || !reqSchool)) {
-      saveCache("bootstrap_data", bootData);
-      return bootData;
-    }
-
-    const sekolahRows = await safeList(() => sekolah.list(), []);
-    const activeSchoolId = reqSchool || (sekolahRows[0] ? normSchool(sekolahRows[0].school_id) : "");
-
-    const siswaRows = await safeList(() => siswa.list({ school_id: activeSchoolId }), []);
-    const kalenderRows = await safeList(() => kalender.list({ school_id: activeSchoolId, semester }), []);
-    const protaRows = await safeList(() => protaProsem.list({ school_id: activeSchoolId }), []);
-    const bankRows = await safeList(() => bankDataMapel.list({ school_id: activeSchoolId }), []);
-    const dataMapelRows = await safeList(() => dataMapel.list({ school_id: activeSchoolId }), []);
-
-    const [awalRows, phRows, stsRows, asasRows] = await Promise.all([
-      safeList(() => asesmenAwal.list({ school_id: activeSchoolId }), []),
-      safeList(() => penilaianHarian.list({ school_id: activeSchoolId }), []),
-      safeList(() => sts.list({ school_id: activeSchoolId }), []),
-      safeList(() => asas.list({ school_id: activeSchoolId }), [])
-    ]);
-
-    const usersRows = isAdmin ? await safeList(() => users.list(), []) : [];
-
-    const combined = {
-      sekolah: sekolahRows,
-      siswa: siswaRows,
-      kalender: kalenderRows,
-      prota: protaRows,
-      bankMapel: bankRows,
-      dataMapel: dataMapelRows,
-      asesmenAwal: awalRows,
-      ph: phRows,
-      sts: stsRows,
-      asas: asasRows,
-      users: usersRows
-    };
-
-    saveCache("bootstrap_data", combined);
-    return combined;
   }
 
   const users = {
@@ -426,6 +364,68 @@ const SipenilaiAPI = (() => {
     get: (filter = {}) => request("rapor.get", filter, { cacheKey: "rapor_list" }),
     hitungUlang: (payload) => request("rapor.recalculate", payload)
   };
+
+  async function bootstrap(filter = {}) {
+    const session = getSession();
+    const isAdmin = String(session?.role || "").toUpperCase() === "ADMIN";
+    const sessionSchool = normSchool(session?.school_id);
+    const reqSchool = isAdmin
+      ? normSchool(filter?.school_id)
+      : (sessionSchool && sessionSchool !== "ALL" ? sessionSchool : normSchool(filter?.school_id));
+    const semester = String(filter?.semester || "").trim();
+
+    const queryFilter = {
+      school_id: reqSchool,
+      semester
+    };
+
+    let bootData = null;
+    try {
+      bootData = await request("bootstrap.get", queryFilter, { cacheKey: "bootstrap_data" });
+    } catch (err) {
+      if (err && err.isAuthError) throw err;
+    }
+
+    if (bootData && (hasAnyData(bootData) || !reqSchool)) {
+      saveCache("bootstrap_data", bootData);
+      return bootData;
+    }
+
+    const sekolahRows = await safeList(() => sekolah.list(), []);
+    const activeSchoolId = reqSchool || (sekolahRows[0] ? normSchool(sekolahRows[0].school_id) : "");
+
+    const siswaRows = await safeList(() => siswa.list({ school_id: activeSchoolId }), []);
+    const kalenderRows = await safeList(() => kalender.list({ school_id: activeSchoolId, semester }), []);
+    const protaRows = await safeList(() => protaProsem.list({ school_id: activeSchoolId }), []);
+    const bankRows = await safeList(() => bankDataMapel.list({ school_id: activeSchoolId }), []);
+    const dataMapelRows = await safeList(() => dataMapel.list({ school_id: activeSchoolId }), []);
+
+    const [awalRows, phRows, stsRows, asasRows] = await Promise.all([
+      safeList(() => asesmenAwal.list({ school_id: activeSchoolId }), []),
+      safeList(() => penilaianHarian.list({ school_id: activeSchoolId }), []),
+      safeList(() => sts.list({ school_id: activeSchoolId }), []),
+      safeList(() => asas.list({ school_id: activeSchoolId }), [])
+    ]);
+
+    const usersRows = isAdmin ? await safeList(() => users.list(), []) : [];
+
+    const combined = {
+      sekolah: sekolahRows,
+      siswa: siswaRows,
+      kalender: kalenderRows,
+      prota: protaRows,
+      bankMapel: bankRows,
+      dataMapel: dataMapelRows,
+      asesmenAwal: awalRows,
+      ph: phRows,
+      sts: stsRows,
+      asas: asasRows,
+      users: usersRows
+    };
+
+    saveCache("bootstrap_data", combined);
+    return combined;
+  }
 
   return {
     getSession,
