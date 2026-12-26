@@ -5,7 +5,7 @@
  */
 
 const APP_CONFIG = {
-  // Ganti dengan URL Web App Google Apps Script hasil Deploy terbaru Anda
+  // URL Web App Google Apps Script hasil Deploy terbaru Anda
   API_URL: "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec",
 
   // Waktu tunggu request (ms)
