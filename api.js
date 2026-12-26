@@ -23,9 +23,18 @@ const SipenilaiAPI = (() => {
     localStorage.removeItem(APP_CONFIG.STORAGE_KEYS.SESSION);
   }
 
+  function getScopeSuffix() {
+    const s = getSession();
+    const role = String(s?.role || "ANON").toUpperCase();
+    const school = String(s?.school_id || "ALL").trim().toUpperCase();
+    const user = String(s?.user_id || s?.username || "").trim().toLowerCase();
+    return `${role}_${school}_${user}_`;
+  }
+
   function saveCache(key, data) {
     try {
-      localStorage.setItem(APP_CONFIG.STORAGE_KEYS.CACHE_PREFIX + key, JSON.stringify({
+      const scopedKey = APP_CONFIG.STORAGE_KEYS.CACHE_PREFIX + getScopeSuffix() + key;
+      localStorage.setItem(scopedKey, JSON.stringify({
         ts: Date.now(),
         data
       }));
@@ -34,7 +43,8 @@ const SipenilaiAPI = (() => {
 
   function loadCache(key) {
     try {
-      const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEYS.CACHE_PREFIX + key);
+      const scopedKey = APP_CONFIG.STORAGE_KEYS.CACHE_PREFIX + getScopeSuffix() + key;
+      const raw = localStorage.getItem(scopedKey);
       return raw ? JSON.parse(raw).data : null;
     } catch (e) {
       return null;
@@ -43,11 +53,12 @@ const SipenilaiAPI = (() => {
 
   function clearCache(prefix = "") {
     try {
-      const fullPrefix = APP_CONFIG.STORAGE_KEYS.CACHE_PREFIX + prefix;
+      const basePrefix = APP_CONFIG.STORAGE_KEYS.CACHE_PREFIX;
       const keys = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.startsWith(fullPrefix)) keys.push(k);
+        if (!k || !k.startsWith(basePrefix)) continue;
+        if (!prefix || k.includes(prefix)) keys.push(k);
       }
       keys.forEach(k => localStorage.removeItem(k));
     } catch (e) {}
