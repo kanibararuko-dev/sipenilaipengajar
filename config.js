@@ -8,8 +8,8 @@ const APP_CONFIG = {
   // URL Web App Google Apps Script hasil Deploy terbaru Anda
   API_URL: "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec",
 
-  // Waktu tunggu request (ms)
-  REQUEST_TIMEOUT: 25000,
+  // Waktu tunggu request (ms) - dinaikkan agar tahan latensi cold-start Apps Script
+  REQUEST_TIMEOUT: 60000,
 
   // Interval Auto-Sync (120 detik = 2 menit)
   AUTO_SYNC_INTERVAL_MS: 120000,
