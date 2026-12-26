@@ -930,6 +930,7 @@
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" class="no-print">
                 <select id="raporSiswaSelect" style="width:auto; padding:7px 10px;"></select>
+                <button id="btnSaveRaporTambahan" class="btn btn-primary btn-sm">Simpan Isian Rapor</button>
                 <button id="btnRecalcRapor" class="btn btn-warn btn-sm">Hitung &amp; Simpan ke Sheet Rapor</button>
                 <button class="btn btn-outline btn-sm" onclick="window.print()">Cetak Rapor</button>
               </div>
@@ -994,7 +995,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="config.js?v=20261226-1"></script>
-  <script src="api.js?v=20261226-2"></script>
+  <script src="api.js?v=20261226-3"></script>
   <script>
     (() => {
       let currentUser = null;
@@ -1018,7 +1019,9 @@
         nilaiSts: {},
         nilaiAsas: {},
         nilaiRows: { awal: [], ph: [], sts: [], asas: [] },
-        raporServer: []
+        raporServer: [],
+        raporTambahan: [],
+        raporDraft: {}             // isian rapor yang belum disimpan, per siswa & semester
       };
 
       function toast(msg) {
@@ -1284,6 +1287,57 @@
         document.getElementById("ctxKelas").value = String(s.kelas).trim();
         document.getElementById("ctxRombel").value = s.rombel || "A";
         populateKelasOptions();
+      }
+
+      const RAPOR_FIELDS = {
+        kokurikuler: "raporKokurikuler", sakit: "absSakit", izin: "absIzin", alpha: "absAlpha",
+        catatan_wali: "raporCatatanWali", tanggapan_ortu: "raporTanggapanOrtu"
+      };
+      const PREDIKAT = ["-", "Sangat Baik", "Baik", "Cukup", "Perlu Bimbingan"];
+
+      function raporKey(siswaId) {
+        return `${siswaId}_${document.getElementById("ctxSemester").value}`;
+      }
+
+      function savedRaporTambahan(siswaId) {
+        const semester = document.getElementById("ctxSemester").value;
+        const row = state.raporTambahan.find(r =>
+          String(r.siswa_id) === String(siswaId) && String(r.semester).trim() === semester) || {};
+        let ekskul = [];
+        try { ekskul = JSON.parse(row.ekskul_json || "[]"); } catch (e) {}
+        if (!ekskul.length) {
+          ekskul = ["Pramuka", "Seni / Budaya", "Olahraga"].map(nama => ({ nama, predikat: "-", keterangan: "" }));
+        }
+        return {
+          kokurikuler: row.kokurikuler || "", sakit: row.sakit || 0, izin: row.izin || 0, alpha: row.alpha || 0,
+          catatan_wali: row.catatan_wali || "", tanggapan_ortu: row.tanggapan_ortu || "", ekskul
+        };
+      }
+
+      function fillRaporTambahan(siswa) {
+        const id = siswa ? siswa.siswa_id : "";
+        const data = state.raporDraft[raporKey(id)] || savedRaporTambahan(id);
+        Object.entries(RAPOR_FIELDS).forEach(([field, el]) => {
+          document.getElementById(el).value = data[field];
+        });
+        document.getElementById("raporEkskulBody").innerHTML = data.ekskul.map((r, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><input class="eks-nama" value="${escapeHtml(r.nama)}" /></td>
+            <td><select class="eks-predikat">${PREDIKAT.map(p => `<option${p === r.predikat ? " selected" : ""}>${p}</option>`).join("")}</select></td>
+            <td><input class="eks-ket" value="${escapeHtml(r.keterangan)}" /></td>
+          </tr>`).join("");
+      }
+
+      function readRaporForm() {
+        const data = {};
+        Object.entries(RAPOR_FIELDS).forEach(([field, el]) => { data[field] = document.getElementById(el).value; });
+        data.ekskul = [...document.querySelectorAll("#raporEkskulBody tr")].map(tr => ({
+          nama: tr.querySelector(".eks-nama").value,
+          predikat: tr.querySelector(".eks-predikat").value,
+          keterangan: tr.querySelector(".eks-ket").value
+        }));
+        return data;
       }
 
       function renderUsersTable() {
@@ -1698,14 +1752,7 @@
           }).join("");
         }
 
-        const ekskulDefault = [
-          ["Pramuka", "-", "-"],
-          ["Seni / Budaya", "-", "-"],
-          ["Olahraga", "-", "-"]
-        ];
-        document.getElementById("raporEkskulBody").innerHTML = ekskulDefault.map((r, i) =>
-          `<tr><td>${i + 1}</td><td>${escapeHtml(r[0])}</td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td></tr>`
-        ).join("");
+        fillRaporTambahan(activeSiswa);
 
         document.getElementById("raporTtdBlock").innerHTML = buildTtdHtml(sk, ctx, `Wali Kelas ${ctx.kelas}`);
       }
@@ -1756,6 +1803,7 @@
           const asas = Array.isArray(boot.asas) ? boot.asas : [];
 
           state.nilaiRows = { awal, ph, sts, asas };
+          state.raporTambahan = Array.isArray(boot.raporTambahan) ? boot.raporTambahan : [];
           chooseInitialContext();
           const ctxNow = getCtx();
           state.selectedTpIds = computeSelectedTpIdsForContext(ctxNow);
@@ -1830,6 +1878,36 @@
       }
 
       // Event Listeners
+      ["input", "change"].forEach(type => {
+        document.getElementById("tab-rapor").addEventListener(type, (e) => {
+          const isian = Object.values(RAPOR_FIELDS).includes(e.target.id) || e.target.closest("#raporEkskulBody");
+          const siswaId = document.getElementById("raporSiswaSelect").value;
+          if (isian && siswaId) state.raporDraft[raporKey(siswaId)] = readRaporForm();
+        });
+      });
+
+      document.getElementById("btnSaveRaporTambahan").addEventListener("click", async () => {
+        const ctx = getCtx();
+        const siswa_id = document.getElementById("raporSiswaSelect").value;
+        if (!ctx.school_id || !siswa_id) return toast("Pilih siswa terlebih dahulu.");
+        const btn = document.getElementById("btnSaveRaporTambahan");
+        const key = raporKey(siswa_id);
+        const form = readRaporForm();
+        btn.disabled = true;
+        try {
+          const saved = await SipenilaiAPI.raporTambahan.save({ school_id: ctx.school_id, semester: ctx.semester, siswa_id, ...form });
+          state.raporTambahan = state.raporTambahan.filter(r => r.id !== saved.id).concat(saved);
+          // hapus draf hanya jika tidak diubah lagi selama proses simpan
+          if (JSON.stringify(state.raporDraft[key]) === JSON.stringify(form)) delete state.raporDraft[key];
+          await loadAllData(true);
+          toast("Isian rapor tersimpan.");
+        } catch (err) {
+          toast("Gagal simpan isian rapor: " + err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
       ["input", "change"].forEach(type => {
         document.addEventListener(type, (e) => {
           if (e.target.matches?.(".inp-awal, .inp-ph, .inp-sts, .inp-asas, .tp-check, .mapel-check, #chkSelectAllTp")) {
