@@ -1632,63 +1632,27 @@
           const prevCtx = getCtx();
           const isAdmin = currentUser?.role === APP_CONFIG.ROLES.ADMIN;
 
-          let boot = null;
-          if (typeof SipenilaiAPI.bootstrap === "function") {
-            try {
-              boot = await SipenilaiAPI.bootstrap({
-                school_id: prevCtx.school_id,
-                semester: prevCtx.semester
-              });
-            } catch (e) {
-              if (e && e.isAuthError) throw e;
-              boot = null;
-            }
+          const boot = await SipenilaiAPI.bootstrap({
+            school_id: prevCtx.school_id,
+            semester: prevCtx.semester
+          });
+
+          state.sekolah = Array.isArray(boot.sekolah) ? boot.sekolah : state.sekolah;
+          populateSekolahSelect();
+
+          state.siswa = Array.isArray(boot.siswa) ? boot.siswa : [];
+          state.kalender = Array.isArray(boot.kalender) ? boot.kalender : [];
+          state.prota = Array.isArray(boot.prota) ? boot.prota : [];
+          state.bankMapel = Array.isArray(boot.bankMapel) ? boot.bankMapel : [];
+          if (isAdmin) {
+            state.users = Array.isArray(boot.users) ? boot.users : [];
           }
 
-          let dataMapel = [];
-          let awal = [];
-          let ph = [];
-          let sts = [];
-          let asas = [];
-
-          if (boot && typeof boot === "object") {
-            state.sekolah = Array.isArray(boot.sekolah) ? boot.sekolah : state.sekolah;
-            populateSekolahSelect();
-
-            state.siswa = Array.isArray(boot.siswa) ? boot.siswa : [];
-            state.kalender = Array.isArray(boot.kalender) ? boot.kalender : [];
-            state.prota = Array.isArray(boot.prota) ? boot.prota : [];
-            state.bankMapel = Array.isArray(boot.bankMapel) ? boot.bankMapel : [];
-            if (isAdmin) {
-              state.users = Array.isArray(boot.users) ? boot.users : [];
-            }
-
-            dataMapel = Array.isArray(boot.dataMapel) ? boot.dataMapel : [];
-            awal = Array.isArray(boot.asesmenAwal) ? boot.asesmenAwal : [];
-            ph = Array.isArray(boot.ph) ? boot.ph : [];
-            sts = Array.isArray(boot.sts) ? boot.sts : [];
-            asas = Array.isArray(boot.asas) ? boot.asas : [];
-          } else {
-            const sekolahData = await SipenilaiAPI.sekolah.list();
-            state.sekolah = Array.isArray(sekolahData) ? sekolahData : state.sekolah;
-            populateSekolahSelect();
-
-            const ctx = getCtx();
-            state.siswa = (await SipenilaiAPI.siswa.list({ school_id: ctx.school_id })) || [];
-            state.kalender = (await SipenilaiAPI.kalender.list({ school_id: ctx.school_id, semester: ctx.semester })) || [];
-            state.prota = (await SipenilaiAPI.protaProsem.list({ school_id: ctx.school_id })) || [];
-            state.bankMapel = (await SipenilaiAPI.bankDataMapel.list({ school_id: ctx.school_id })) || [];
-
-            dataMapel = (await SipenilaiAPI.dataMapel.list({ school_id: ctx.school_id })) || [];
-            awal = (await SipenilaiAPI.asesmenAwal.list({ school_id: ctx.school_id })) || [];
-            ph = (await SipenilaiAPI.penilaianHarian.list({ school_id: ctx.school_id })) || [];
-            sts = (await SipenilaiAPI.sts.list({ school_id: ctx.school_id })) || [];
-            asas = (await SipenilaiAPI.asas.list({ school_id: ctx.school_id })) || [];
-
-            if (isAdmin) {
-              state.users = (await SipenilaiAPI.users.list()) || [];
-            }
-          }
+          const dataMapel = Array.isArray(boot.dataMapel) ? boot.dataMapel : [];
+          const awal = Array.isArray(boot.asesmenAwal) ? boot.asesmenAwal : [];
+          const ph = Array.isArray(boot.ph) ? boot.ph : [];
+          const sts = Array.isArray(boot.sts) ? boot.sts : [];
+          const asas = Array.isArray(boot.asas) ? boot.asas : [];
 
           const ids = new Set();
           dataMapel.forEach(dm => {
