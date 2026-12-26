@@ -14,8 +14,8 @@ const APP_CONFIG = {
   // Waktu tunggu request (ms) - dinaikkan agar tahan latensi cold-start Apps Script
   REQUEST_TIMEOUT: 60000,
 
-  // Interval Auto-Sync (120 detik = 2 menit)
-  AUTO_SYNC_INTERVAL_MS: 120000,
+  // Interval Auto-Sync (60000 ms = 60 detik)
+  AUTO_SYNC_INTERVAL_MS: 60000,
 
   // Batas KKTP default jika belum diatur pada TP
   DEFAULT_KKTP: 60,
