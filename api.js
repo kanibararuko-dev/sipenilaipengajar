@@ -282,20 +282,7 @@ const SipenilaiAPI = (() => {
   };
 
   const protaProsem = {
-    list: (filter = {}) => request("prota.list", filter, { cacheKey: "prota_list" }),
-    generate: async (params) => {
-      const r = await request("prota.generate", params);
-      clearCache("prota_list");
-      clearCache("bank_mapel_list");
-      clearCache("bootstrap_data");
-      return r;
-    },
-    syncToBank: async (params) => {
-      const r = await request("prota.syncToBank", params);
-      clearCache("bank_mapel_list");
-      clearCache("bootstrap_data");
-      return r;
-    }
+    list: (filter = {}) => request("prota.list", filter, { cacheKey: "prota_list" })
   };
 
   const bankDataMapel = {
@@ -366,6 +353,19 @@ const SipenilaiAPI = (() => {
     }
   };
 
+  async function ubah(action, payload) {
+    const r = await request(action, payload);
+    clearCache("bootstrap_data");
+    return r;
+  }
+  const bankInduk = { save: (p) => ubah("mapel.save", p) };
+  const rencana = {
+    save: (p) => ubah("rencana.save", p),
+    setujui: (id) => ubah("rencana.setujui", { id }),
+    kembalikan: (id, catatan) => ubah("rencana.kembalikan", { id, catatan })
+  };
+  const tujuan = { setAktif: (changes) => ubah("tp.setAktif", { changes }) };
+
   async function bootstrap(filter = {}) {
     const session = getSession();
     const isAdmin = String(session?.role || "").toUpperCase() === "ADMIN";
@@ -410,6 +410,9 @@ const SipenilaiAPI = (() => {
     sts,
     asas,
     rapor,
-    raporTambahan
+    raporTambahan,
+    bankInduk,
+    rencana,
+    tujuan
   };
 })();
