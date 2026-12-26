@@ -358,6 +358,14 @@ const SipenilaiAPI = (() => {
     hitungUlang: (payload) => request("rapor.recalculate", payload)
   };
 
+  const raporTambahan = {
+    save: async (payload) => {
+      const r = await request("raporTambahan.save", payload);
+      clearCache("bootstrap_data");
+      return r;
+    }
+  };
+
   async function bootstrap(filter = {}) {
     const session = getSession();
     const isAdmin = String(session?.role || "").toUpperCase() === "ADMIN";
@@ -401,6 +409,7 @@ const SipenilaiAPI = (() => {
     penilaianHarian,
     sts,
     asas,
-    rapor
+    rapor,
+    raporTambahan
   };
 })();
