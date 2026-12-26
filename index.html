@@ -257,7 +257,7 @@
 
     .table-wrap {
       overflow: auto;
-      max-height: 360px;
+      max-height: 380px;
       border: 1px solid var(--border);
       border-radius: 10px;
     }
@@ -702,7 +702,7 @@
                 <thead>
                   <tr>
                     <th>NIS / NISN</th><th>Nama Siswa</th><th>JK</th><th>TTL</th>
-                    <th>Agama / WN</th><th>Alamat</th><th>Orang Tua / Wali</th><th>Kelas/Rombel</th>
+                    <th>Agama / WN</th><th>Alamat</th><th>Orang Tua / Wali</th><th>Kelas/Rombel</th><th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="siswaTableBody"></tbody>
@@ -930,6 +930,7 @@
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" class="no-print">
                 <select id="raporSiswaSelect" style="width:auto; padding:7px 10px;"></select>
+                <button id="btnRecalcRapor" class="btn btn-warn btn-sm">Hitung &amp; Simpan ke Sheet Rapor</button>
                 <button class="btn btn-outline btn-sm" onclick="window.print()">Cetak Rapor</button>
               </div>
             </div>
@@ -1007,11 +1008,13 @@
         kalender: [],
         prota: [],
         bankMapel: [],
+        dataMapelRows: [],
         selectedTpIds: [],
         nilaiAwal: {},
         nilaiPh: {},
         nilaiSts: {},
-        nilaiAsas: {}
+        nilaiAsas: {},
+        raporServer: []
       };
 
       function toast(msg) {
@@ -1020,6 +1023,15 @@
         el.classList.remove("hidden");
         clearTimeout(el._t);
         el._t = setTimeout(() => el.classList.add("hidden"), 3500);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
       }
 
       function showLoginError(msg) {
@@ -1033,11 +1045,17 @@
       }
 
       function isApiReady() {
-        return APP_CONFIG.API_URL && APP_CONFIG.API_URL.startsWith("https://script.google.com/macros/s/");
+        return typeof APP_CONFIG !== "undefined" &&
+          APP_CONFIG.API_URL &&
+          String(APP_CONFIG.API_URL).startsWith("https://script.google.com/macros/s/");
       }
 
       function norm(v) {
         return String(v ?? "").trim().toLowerCase();
+      }
+
+      function normSchool(v) {
+        return String(v ?? "").replace(/\s+/g, "").trim().toUpperCase();
       }
 
       function switchTab(tabName) {
@@ -1048,8 +1066,8 @@
       }
 
       function getActiveSekolah() {
-        const id = document.getElementById("ctxSekolah").value;
-        return state.sekolah.find(s => String(s.school_id) === String(id)) || state.sekolah[0] || null;
+        const id = normSchool(document.getElementById("ctxSekolah").value);
+        return state.sekolah.find(s => normSchool(s.school_id) === id) || state.sekolah[0] || null;
       }
 
       function buildDashboardMenuShortcuts() {
@@ -1071,7 +1089,7 @@
         ].filter(i => !i.admin || isAdmin);
 
         document.getElementById("dashboardMenuGrid").innerHTML = items.map(i =>
-          `<button type="button" class="menu-tile" data-jump="${i.tab}"><strong>${i.title}</strong><span>${i.desc}</span></button>`
+          `<button type="button" class="menu-tile" data-jump="${escapeHtml(i.tab)}"><strong>${escapeHtml(i.title)}</strong><span>${escapeHtml(i.desc)}</span></button>`
         ).join("");
 
         document.querySelectorAll(".menu-tile").forEach(btn => {
@@ -1083,7 +1101,7 @@
         const jenjang = document.getElementById("ctxJenjang").value;
         const kelas = document.getElementById("ctxKelas").value;
         return {
-          school_id: document.getElementById("ctxSekolah").value || "",
+          school_id: normSchool(document.getElementById("ctxSekolah").value || ""),
           jenjang,
           kelas,
           rombel: (document.getElementById("ctxRombel").value || "A").trim().toUpperCase(),
@@ -1096,7 +1114,7 @@
         const cfg = APP_CONFIG.JENJANG[jenjang] || APP_CONFIG.JENJANG.SD;
         const sel = document.getElementById("ctxKelas");
         const prev = sel.value;
-        sel.innerHTML = cfg.kelas.map(k => `<option value="${k}">Kelas ${k}</option>`).join("");
+        sel.innerHTML = cfg.kelas.map(k => `<option value="${escapeHtml(k)}">Kelas ${escapeHtml(k)}</option>`).join("");
         sel.value = cfg.kelas.includes(prev) ? prev : cfg.kelas[0];
 
         const sk = getActiveSekolah();
@@ -1110,9 +1128,9 @@
         if (!state.sekolah.length) {
           sel.innerHTML = `<option value="">(Belum ada sekolah)</option>`;
         } else {
-          const prev = sel.value;
-          sel.innerHTML = state.sekolah.map(s => `<option value="${s.school_id}">${s.nama} (${s.jenjang})</option>`).join("");
-          if (prev && state.sekolah.some(s => String(s.school_id) === String(prev))) {
+          const prev = normSchool(sel.value);
+          sel.innerHTML = state.sekolah.map(s => `<option value="${escapeHtml(s.school_id)}">${escapeHtml(s.nama)} (${escapeHtml(s.jenjang)})</option>`).join("");
+          if (prev && state.sekolah.some(s => normSchool(s.school_id) === prev)) {
             sel.value = prev;
           } else {
             sel.value = state.sekolah[0].school_id;
@@ -1131,7 +1149,7 @@
         const usrSchool = document.getElementById("usrSchoolId");
         const prevUsrSchool = usrSchool.value;
         usrSchool.innerHTML = `<option value="ALL">ALL (Semua Sekolah - khusus ADMIN)</option>` +
-          state.sekolah.map(s => `<option value="${s.school_id}">${s.school_id} — ${s.nama}</option>`).join("");
+          state.sekolah.map(s => `<option value="${escapeHtml(s.school_id)}">${escapeHtml(s.school_id)} — ${escapeHtml(s.nama)}</option>`).join("");
         if ([...usrSchool.options].some(o => o.value === prevUsrSchool)) {
           usrSchool.value = prevUsrSchool;
         }
@@ -1191,19 +1209,19 @@
             <div>
               <div>Mengetahui,<br/>Kepala Sekolah</div>
               <div class="ttd-space"></div>
-              <div><strong>${kepsekNama}</strong></div>
-              <div class="muted">${kepsekNip}</div>
+              <div><strong>${escapeHtml(kepsekNama)}</strong></div>
+              <div class="muted">${escapeHtml(kepsekNip)}</div>
             </div>
             <div>
-              <div>${tempatTgl}<br/>${labelJabatanKanan || `Wali Kelas ${ctx.kelas}`}</div>
+              <div>${escapeHtml(tempatTgl)}<br/>${escapeHtml(labelJabatanKanan || `Wali Kelas ${ctx.kelas}`)}</div>
               <div class="ttd-space"></div>
-              <div><strong>${waliNama}</strong></div>
-              <div class="muted">${waliNip}</div>
+              <div><strong>${escapeHtml(waliNama)}</strong></div>
+              <div class="muted">${escapeHtml(waliNip)}</div>
             </div>
           </div>
           <div class="doc-stamp">
-            <span>Sekolah: ${(sk && sk.nama) || "-"} • Fase ${(sk && sk.fase) || "-"} • ${ctx.semester} • TA ${(sk && sk.tahun_ajaran) || "2026/2027"}</span>
-            <span>Dibuat / Disahkan: ${nowStr}</span>
+            <span>Sekolah: ${escapeHtml((sk && sk.nama) || "-")} • Fase ${escapeHtml((sk && sk.fase) || "-")} • ${escapeHtml(ctx.semester)} • TA ${escapeHtml((sk && sk.tahun_ajaran) || "2026/2027")}</span>
+            <span>Dibuat / Disahkan: ${escapeHtml(nowStr)}</span>
           </div>
         `;
       }
@@ -1214,6 +1232,26 @@
         return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
       }
 
+      function computeSelectedTpIdsForContext(ctx) {
+        const matchingRows = state.dataMapelRows.filter(dm => {
+          const matchJenjang = !dm.jenjang || norm(dm.jenjang) === norm(ctx.jenjang);
+          const matchKelas = !dm.kelas || String(dm.kelas).trim() === String(ctx.kelas).trim();
+          const matchRombel = !dm.rombel || norm(dm.rombel) === norm(ctx.rombel);
+          const matchSem = !dm.semester || norm(dm.semester) === norm(ctx.semester);
+          return matchJenjang && matchKelas && matchRombel && matchSem;
+        });
+
+        const sourceRows = matchingRows.length ? matchingRows : state.dataMapelRows;
+        const ids = new Set();
+        sourceRows.forEach(dm => {
+          try {
+            const arr = JSON.parse(dm.selected_tp_ids_json || "[]");
+            if (Array.isArray(arr)) arr.forEach(id => ids.add(String(id)));
+          } catch (e) {}
+        });
+        return [...ids];
+      }
+
       function renderUsersTable() {
         const tbody = document.getElementById("usersTableBody");
         if (!tbody) return;
@@ -1221,15 +1259,15 @@
           ? state.users.map(u => {
               const isAktif = String(u.active).toUpperCase() !== "FALSE";
               return `<tr>
-                <td>${u.user_id}</td>
-                <td><strong>${u.username}</strong></td>
-                <td>${u.name || "-"}</td>
-                <td><span class="pill">${u.role}</span></td>
-                <td>${u.school_id || "-"}</td>
+                <td>${escapeHtml(u.user_id)}</td>
+                <td><strong>${escapeHtml(u.username)}</strong></td>
+                <td>${escapeHtml(u.name || "-")}</td>
+                <td><span class="pill">${escapeHtml(u.role)}</span></td>
+                <td>${escapeHtml(u.school_id || "-")}</td>
                 <td>${isAktif ? `<span class="tag-aman">Aktif</span>` : `<span class="tag-pantau">Nonaktif</span>`}</td>
                 <td style="white-space:nowrap;">
-                  <button type="button" class="btn btn-outline btn-sm btn-edit-user" data-id="${u.user_id}">Edit / Reset Pass</button>
-                  <button type="button" class="btn btn-danger btn-sm btn-del-user" data-id="${u.user_id}">Hapus</button>
+                  <button type="button" class="btn btn-outline btn-sm btn-edit-user" data-id="${escapeHtml(u.user_id)}">Edit / Reset Pass</button>
+                  <button type="button" class="btn btn-danger btn-sm btn-del-user" data-id="${escapeHtml(u.user_id)}">Hapus</button>
                 </td>
               </tr>`;
             }).join("")
@@ -1272,21 +1310,21 @@
         tbody.innerHTML = state.sekolah.length
           ? state.sekolah.map(s => `
               <tr>
-                <td>${s.school_id}</td>
-                <td><strong>${s.nama}</strong><div class="muted">${s.alamat || ""} ${s.desa_kelurahan ? "• " + s.desa_kelurahan : ""} ${s.kab ? "• " + s.kab : ""}</div></td>
-                <td>NPSN: ${s.npsn || "-"}<br/><span class="muted">NSS: ${s.nss || "-"}</span></td>
-                <td>${s.jenjang} • Fase ${s.fase || "-"}</td>
-                <td>${s.semester || "-"}<br/><span class="muted">TA ${s.tahun_ajaran || "2026/2027"}</span></td>
-                <td>Kepsek: ${s.kepsek || "-"}<br/><span class="muted">Wali: ${s.wali_kelas || "-"}</span></td>
-                <td>${s.tempat_tanggal_rapor || "-"}</td>
-                <td><button type="button" class="btn btn-outline btn-sm btn-edit-sk" data-id="${s.school_id}">Edit</button></td>
+                <td>${escapeHtml(s.school_id)}</td>
+                <td><strong>${escapeHtml(s.nama)}</strong><div class="muted">${escapeHtml(s.alamat || "")} ${s.desa_kelurahan ? "• " + escapeHtml(s.desa_kelurahan) : ""} ${s.kab ? "• " + escapeHtml(s.kab) : ""}</div></td>
+                <td>NPSN: ${escapeHtml(s.npsn || "-")}<br/><span class="muted">NSS: ${escapeHtml(s.nss || "-")}</span></td>
+                <td>${escapeHtml(s.jenjang)} • Fase ${escapeHtml(s.fase || "-")}</td>
+                <td>${escapeHtml(s.semester || "-")}<br/><span class="muted">TA ${escapeHtml(s.tahun_ajaran || "2026/2027")}</span></td>
+                <td>Kepsek: ${escapeHtml(s.kepsek || "-")}<br/><span class="muted">Wali: ${escapeHtml(s.wali_kelas || "-")}</span></td>
+                <td>${escapeHtml(s.tempat_tanggal_rapor || "-")}</td>
+                <td><button type="button" class="btn btn-outline btn-sm btn-edit-sk" data-id="${escapeHtml(s.school_id)}">Edit</button></td>
               </tr>
             `).join("")
           : `<tr><td colspan="8" class="muted">Belum ada data sekolah.</td></tr>`;
 
         document.querySelectorAll(".btn-edit-sk").forEach(btn => {
           btn.addEventListener("click", () => {
-            const s = state.sekolah.find(x => String(x.school_id) === String(btn.dataset.id));
+            const s = state.sekolah.find(x => normSchool(x.school_id) === normSchool(btn.dataset.id));
             if (!s) return;
             document.getElementById("skId").value = s.school_id || "";
             document.getElementById("skNama").value = s.nama || "";
@@ -1354,7 +1392,7 @@
         const selMapel = document.getElementById("filterProtaMapel");
         const prevMapel = selMapel.value;
         selMapel.innerHTML = `<option value="ALL">Semua Mapel</option>` +
-          mapelOptions.map(m => `<option value="${m}">${m}</option>`).join("");
+          mapelOptions.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
         selMapel.value = mapelOptions.includes(prevMapel) ? prevMapel : "ALL";
 
         const protaFiltered = selMapel.value === "ALL"
@@ -1385,23 +1423,38 @@
         document.getElementById("kpiPantau").textContent = pantauanRows.length;
 
         document.getElementById("dashboardPantauBody").innerHTML = pantauanRows.length
-          ? pantauanRows.map(r => `<tr><td>${r.siswa}</td><td>${r.mapel}</td><td>${r.tp}</td><td>${r.nilai}</td><td><span class="tag-pantau">DIPANTAU</span></td></tr>`).join("")
+          ? pantauanRows.map(r => `<tr><td>${escapeHtml(r.siswa)}</td><td>${escapeHtml(r.mapel)}</td><td>${escapeHtml(r.tp)}</td><td>${r.nilai}</td><td><span class="tag-pantau">DIPANTAU</span></td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada siswa dengan nilai Asesmen Awal di bawah KKTP.</td></tr>`;
 
         document.getElementById("siswaTableBody").innerHTML = siswaList.length
           ? siswaList.map(s => `
               <tr>
-                <td>${s.nis || "-"} / ${s.nisn || "-"}</td>
-                <td><strong>${s.nama}</strong></td>
-                <td>${s.jk || "-"}</td>
-                <td>${s.tempat_lahir || "-"}, ${s.tanggal_lahir || "-"}</td>
-                <td>${s.agama || "-"} / ${s.kewarganegaraan || "WNI"}</td>
-                <td>${s.alamat || "-"}</td>
-                <td>${s.nama_ortu_wali || "-"}</td>
-                <td>${s.jenjang || ctx.jenjang} ${s.kelas || ctx.kelas}-${s.rombel || ctx.rombel}</td>
+                <td>${escapeHtml(s.nis || "-")} / ${escapeHtml(s.nisn || "-")}</td>
+                <td><strong>${escapeHtml(s.nama)}</strong></td>
+                <td>${escapeHtml(s.jk || "-")}</td>
+                <td>${escapeHtml(s.tempat_lahir || "-")}, ${escapeHtml(s.tanggal_lahir || "-")}</td>
+                <td>${escapeHtml(s.agama || "-")} / ${escapeHtml(s.kewarganegaraan || "WNI")}</td>
+                <td>${escapeHtml(s.alamat || "-")}</td>
+                <td>${escapeHtml(s.nama_ortu_wali || "-")}</td>
+                <td>${escapeHtml(s.jenjang || ctx.jenjang)} ${escapeHtml(s.kelas || ctx.kelas)}-${escapeHtml(s.rombel || ctx.rombel)}</td>
+                <td><button type="button" class="btn btn-danger btn-sm btn-del-siswa" data-id="${escapeHtml(s.siswa_id)}">Hapus</button></td>
               </tr>
             `).join("")
-          : `<tr><td colspan="8" class="muted">Belum ada siswa untuk konteks ini.</td></tr>`;
+          : `<tr><td colspan="9" class="muted">Belum ada siswa untuk konteks ini.</td></tr>`;
+
+        document.querySelectorAll(".btn-del-siswa").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const id = btn.dataset.id;
+            if (!confirm("Hapus data siswa ini?")) return;
+            try {
+              await SipenilaiAPI.siswa.remove(id);
+              toast("Siswa dihapus.");
+              await loadAllData(true);
+            } catch (err) {
+              toast("Gagal hapus siswa: " + err.message);
+            }
+          });
+        });
 
         const kal = state.kalender[0];
         document.getElementById("kalenderInfo").textContent = kal
@@ -1409,34 +1462,34 @@
           : "Belum ada kalender tersimpan untuk konteks aktif (default: 16 minggu efektif).";
 
         document.getElementById("protaTableBody").innerHTML = protaFiltered.length
-          ? protaFiltered.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${Number(p.jp) * 2} JP</td><td>${Number(p.minggu) * 2} minggu</td></tr>`).join("")
+          ? protaFiltered.map(p => `<tr><td>ATP-${escapeHtml(p.urutan)}</td><td>${escapeHtml(p.mapel)}</td><td>${escapeHtml(p.tp)}</td><td>${Number(p.jp) * 2} JP</td><td>${Number(p.minggu) * 2} minggu</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada data PROTA.</td></tr>`;
 
         const sem1 = protaFiltered.filter(p => String(p.semester).includes("Ganjil") || String(p.semester).includes("1"));
         document.getElementById("prosem1TableBody").innerHTML = sem1.length
-          ? sem1.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${p.jp} JP</td><td>${p.minggu} minggu</td></tr>`).join("")
+          ? sem1.map(p => `<tr><td>ATP-${escapeHtml(p.urutan)}</td><td>${escapeHtml(p.mapel)}</td><td>${escapeHtml(p.tp)}</td><td>${escapeHtml(p.jp)} JP</td><td>${escapeHtml(p.minggu)} minggu</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 1.</td></tr>`;
 
         const sem2 = protaFiltered.filter(p => String(p.semester).includes("Genap") || String(p.semester).includes("2"));
         document.getElementById("prosem2TableBody").innerHTML = sem2.length
-          ? sem2.map(p => `<tr><td>ATP-${p.urutan}</td><td>${p.mapel}</td><td>${p.tp}</td><td>${p.jp} JP</td><td>${p.minggu} minggu</td></tr>`).join("")
+          ? sem2.map(p => `<tr><td>ATP-${escapeHtml(p.urutan)}</td><td>${escapeHtml(p.mapel)}</td><td>${escapeHtml(p.tp)}</td><td>${escapeHtml(p.jp)} JP</td><td>${escapeHtml(p.minggu)} minggu</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 2.</td></tr>`;
 
         document.getElementById("protaTtdBlock").innerHTML = buildTtdHtml(sk, ctx, `Wali Kelas ${ctx.kelas}`);
 
         document.getElementById("bankMapelBody").innerHTML = bankList.length
-          ? bankList.map(b => `<tr><td>${b.id}</td><td>${b.jenjang} ${b.kelas}</td><td>${b.semester}</td><td>${b.mapel}</td><td>${b.tp}</td></tr>`).join("")
+          ? bankList.map(b => `<tr><td>${escapeHtml(b.id)}</td><td>${escapeHtml(b.jenjang)} ${escapeHtml(b.kelas)}</td><td>${escapeHtml(b.semester)}</td><td>${escapeHtml(b.mapel)}</td><td>${escapeHtml(b.tp)}</td></tr>`).join("")
           : `<tr><td colspan="5" class="muted">Bank_Data_Mapel kosong.</td></tr>`;
 
         const bankMapels = [...new Set(bankList.map(b => b.mapel).filter(Boolean))];
         document.getElementById("mapelCheckChips").innerHTML = bankMapels.map(m =>
-          `<label class="check-chip"><input type="checkbox" class="mapel-check" data-mapel="${m}" /> ${m}</label>`
+          `<label class="check-chip"><input type="checkbox" class="mapel-check" data-mapel="${escapeHtml(m)}" /> ${escapeHtml(m)}</label>`
         ).join("");
 
         document.getElementById("dataMapelBody").innerHTML = bankList.length
           ? bankList.map(b => {
               const checked = state.selectedTpIds.includes(String(b.id)) ? "checked" : "";
-              return `<tr><td><input type="checkbox" class="tp-check" data-id="${b.id}" data-mapel="${b.mapel}" ${checked} /></td><td><strong>${b.mapel}</strong></td><td>${b.tp}</td><td>${b.jp} JP</td></tr>`;
+              return `<tr><td><input type="checkbox" class="tp-check" data-id="${escapeHtml(b.id)}" data-mapel="${escapeHtml(b.mapel)}" ${checked} /></td><td><strong>${escapeHtml(b.mapel)}</strong></td><td>${escapeHtml(b.tp)}</td><td>${escapeHtml(b.jp)} JP</td></tr>`;
             }).join("")
           : `<tr><td colspan="4" class="muted">Belum ada TP di Bank_Data_Mapel.</td></tr>`;
 
@@ -1462,8 +1515,8 @@
         const prevAwalS = selAwalSiswa.value, prevAwalM = selAwalMapel.value;
         const prevPhS = selPhSiswa.value, prevPhM = selPhMapel.value;
 
-        const siswaOpts = `<option value="ALL">Semua Siswa</option>` + siswaList.map(s => `<option value="${s.siswa_id}">${s.nama}</option>`).join("");
-        const mapelOpts = `<option value="ALL">Semua Mapel</option>` + mapelUnik.map(m => `<option value="${m}">${m}</option>`).join("");
+        const siswaOpts = `<option value="ALL">Semua Siswa</option>` + siswaList.map(s => `<option value="${escapeHtml(s.siswa_id)}">${escapeHtml(s.nama)}</option>`).join("");
+        const mapelOpts = `<option value="ALL">Semua Mapel</option>` + mapelUnik.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
 
         selAwalSiswa.innerHTML = siswaOpts; selAwalSiswa.value = prevAwalS || "ALL";
         selAwalMapel.innerHTML = mapelOpts; selAwalMapel.value = prevAwalM || "ALL";
@@ -1485,11 +1538,11 @@
                 : `<span class="tag-aman">MEMADAI</span>`;
             awalRows.push(`
               <tr>
-                <td>${s.nama}</td>
-                <td><strong>${tp.mapel}</strong></td>
-                <td>${tp.tp}</td>
+                <td>${escapeHtml(s.nama)}</td>
+                <td><strong>${escapeHtml(tp.mapel)}</strong></td>
+                <td>${escapeHtml(tp.tp)}</td>
                 <td>${kktp}</td>
-                <td style="width:110px;"><input type="number" min="0" max="100" class="inp-awal" data-siswa="${s.siswa_id}" data-tp="${tp.id}" data-mapel="${tp.mapel}" data-kktp="${kktp}" value="${val}" /></td>
+                <td style="width:110px;"><input type="number" min="0" max="100" class="inp-awal" data-siswa="${escapeHtml(s.siswa_id)}" data-tp="${escapeHtml(tp.id)}" data-mapel="${escapeHtml(tp.mapel)}" data-kktp="${kktp}" value="${escapeHtml(val)}" /></td>
                 <td>${status}</td>
               </tr>
             `);
@@ -1514,11 +1567,11 @@
             }
             phRows.push(`
               <tr>
-                <td>${s.nama}</td>
-                <td><strong>${tp.mapel}</strong></td>
-                <td>${tp.tp}</td>
-                <td>${awalVal !== undefined && awalVal !== "" ? awalVal : "-"}</td>
-                <td style="width:110px;"><input type="number" min="0" max="100" class="inp-ph" data-siswa="${s.siswa_id}" data-tp="${tp.id}" data-mapel="${tp.mapel}" value="${phVal}" /></td>
+                <td>${escapeHtml(s.nama)}</td>
+                <td><strong>${escapeHtml(tp.mapel)}</strong></td>
+                <td>${escapeHtml(tp.tp)}</td>
+                <td>${awalVal !== undefined && awalVal !== "" ? escapeHtml(awalVal) : "-"}</td>
+                <td style="width:110px;"><input type="number" min="0" max="100" class="inp-ph" data-siswa="${escapeHtml(s.siswa_id)}" data-tp="${escapeHtml(tp.id)}" data-mapel="${escapeHtml(tp.mapel)}" value="${escapeHtml(phVal)}" /></td>
                 <td>${prog}</td>
               </tr>
             `);
@@ -1530,7 +1583,7 @@
         siswaList.forEach(s => {
           mapelUnik.forEach(m => {
             const val = state.nilaiSts[`${s.siswa_id}_${m}`] ?? "";
-            stsRows.push(`<tr><td>${s.nama}</td><td>${m}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-sts" data-siswa="${s.siswa_id}" data-mapel="${m}" value="${val}" /></td></tr>`);
+            stsRows.push(`<tr><td>${escapeHtml(s.nama)}</td><td>${escapeHtml(m)}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-sts" data-siswa="${escapeHtml(s.siswa_id)}" data-mapel="${escapeHtml(m)}" value="${escapeHtml(val)}" /></td></tr>`);
           });
         });
         document.getElementById("stsTableBody").innerHTML = stsRows.join("") || `<tr><td colspan="3" class="muted">Belum ada mapel aktif.</td></tr>`;
@@ -1539,14 +1592,14 @@
         siswaList.forEach(s => {
           mapelUnik.forEach(m => {
             const val = state.nilaiAsas[`${s.siswa_id}_${m}`] ?? "";
-            asasRows.push(`<tr><td>${s.nama}</td><td>${m}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-asas" data-siswa="${s.siswa_id}" data-mapel="${m}" value="${val}" /></td></tr>`);
+            asasRows.push(`<tr><td>${escapeHtml(s.nama)}</td><td>${escapeHtml(m)}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-asas" data-siswa="${escapeHtml(s.siswa_id)}" data-mapel="${escapeHtml(m)}" value="${escapeHtml(val)}" /></td></tr>`);
           });
         });
         document.getElementById("asasTableBody").innerHTML = asasRows.join("") || `<tr><td colspan="3" class="muted">Belum ada mapel aktif.</td></tr>`;
 
         const raporSel = document.getElementById("raporSiswaSelect");
         const prevRaporSiswa = raporSel.value;
-        raporSel.innerHTML = siswaList.map(s => `<option value="${s.siswa_id}">${s.nama} (${s.nisn || s.nis || "-"})</option>`).join("");
+        raporSel.innerHTML = siswaList.map(s => `<option value="${escapeHtml(s.siswa_id)}">${escapeHtml(s.nama)} (${escapeHtml(s.nisn || s.nis || "-")})</option>`).join("");
         if (prevRaporSiswa && siswaList.some(s => String(s.siswa_id) === String(prevRaporSiswa))) {
           raporSel.value = prevRaporSiswa;
         }
@@ -1554,16 +1607,16 @@
 
         document.getElementById("raporIdentitas").innerHTML = `
           <div>
-            <div class="doc-meta-row"><span class="doc-meta-label">Nama Murid</span>: <strong>${activeSiswa?.nama || "-"}</strong></div>
-            <div class="doc-meta-row"><span class="doc-meta-label">NIS / NISN</span>: ${activeSiswa?.nis || "-"} / ${activeSiswa?.nisn || "-"}</div>
-            <div class="doc-meta-row"><span class="doc-meta-label">Sekolah</span>: ${sk?.nama || "-"}</div>
-            <div class="doc-meta-row"><span class="doc-meta-label">Alamat</span>: ${activeSiswa?.alamat || sk?.alamat || "-"}</div>
+            <div class="doc-meta-row"><span class="doc-meta-label">Nama Murid</span>: <strong>${escapeHtml(activeSiswa?.nama || "-")}</strong></div>
+            <div class="doc-meta-row"><span class="doc-meta-label">NIS / NISN</span>: ${escapeHtml(activeSiswa?.nis || "-")} / ${escapeHtml(activeSiswa?.nisn || "-")}</div>
+            <div class="doc-meta-row"><span class="doc-meta-label">Sekolah</span>: ${escapeHtml(sk?.nama || "-")}</div>
+            <div class="doc-meta-row"><span class="doc-meta-label">Alamat</span>: ${escapeHtml(activeSiswa?.alamat || sk?.alamat || "-")}</div>
           </div>
           <div>
-            <div class="doc-meta-row"><span class="doc-meta-label">Kelas</span>: ${ctx.kelas} (${ctx.rombel})</div>
-            <div class="doc-meta-row"><span class="doc-meta-label">Fase</span>: ${sk?.fase || "-"}</div>
-            <div class="doc-meta-row"><span class="doc-meta-label">Semester</span>: ${ctx.semester}</div>
-            <div class="doc-meta-row"><span class="doc-meta-label">Tahun Pelajaran</span>: ${sk?.tahun_ajaran || "2026/2027"}</div>
+            <div class="doc-meta-row"><span class="doc-meta-label">Kelas</span>: ${escapeHtml(ctx.kelas)} (${escapeHtml(ctx.rombel)})</div>
+            <div class="doc-meta-row"><span class="doc-meta-label">Fase</span>: ${escapeHtml(sk?.fase || "-")}</div>
+            <div class="doc-meta-row"><span class="doc-meta-label">Semester</span>: ${escapeHtml(ctx.semester)}</div>
+            <div class="doc-meta-row"><span class="doc-meta-label">Tahun Pelajaran</span>: ${escapeHtml(sk?.tahun_ajaran || "2026/2027")}</div>
           </div>
         `;
 
@@ -1582,7 +1635,12 @@
             const avgPh = scoredTp.length ? scoredTp.reduce((a, b) => a + b.nilai, 0) / scoredTp.length : 0;
             const stsVal = Number(state.nilaiSts[`${activeSiswa.siswa_id}_${m}`] || 0);
             const asasVal = Number(state.nilaiAsas[`${activeSiswa.siswa_id}_${m}`] || 0);
-            const akhir = Math.round(avgPh * 0.5 + stsVal * 0.2 + asasVal * 0.3);
+            const serverRow = state.raporServer.find(r =>
+              String(r.siswa_id) === String(activeSiswa.siswa_id) && String(r.mapel) === String(m)
+            );
+            const akhir = serverRow && serverRow.nilai_akhir !== undefined
+              ? Number(serverRow.nilai_akhir)
+              : Math.round(avgPh * 0.5 + stsVal * 0.2 + asasVal * 0.3);
 
             let capHtml = `<span class="muted">Belum ada nilai TP yang diinput.</span>`;
             if (scoredTp.length) {
@@ -1590,15 +1648,15 @@
               const maxItem = sorted[0];
               const minItem = sorted[sorted.length - 1];
               capHtml = `
-                <div style="margin-bottom:6px;"><strong>MAX (${maxItem.nilai}):</strong> Ananda ${activeSiswa.nama} menunjukkan penguasaan tertinggi dalam ${maxItem.tp}.</div>
-                <div><strong>MIN (${minItem.nilai}):</strong> Ananda ${activeSiswa.nama} perlu penguatan dalam ${minItem.tp}.</div>
+                <div style="margin-bottom:6px;"><strong>MAX (${maxItem.nilai}):</strong> Ananda ${escapeHtml(activeSiswa.nama)} menunjukkan penguasaan tertinggi dalam ${escapeHtml(maxItem.tp)}.</div>
+                <div><strong>MIN (${minItem.nilai}):</strong> Ananda ${escapeHtml(activeSiswa.nama)} perlu penguatan dalam ${escapeHtml(minItem.tp)}.</div>
               `;
             }
 
             return `
               <tr>
                 <td>${idx + 1}</td>
-                <td><strong>${m}</strong></td>
+                <td><strong>${escapeHtml(m)}</strong></td>
                 <td style="text-align:center;"><strong>${akhir}</strong></td>
                 <td>${capHtml}</td>
               </tr>
@@ -1612,7 +1670,7 @@
           ["Olahraga", "-", "-"]
         ];
         document.getElementById("raporEkskulBody").innerHTML = ekskulDefault.map((r, i) =>
-          `<tr><td>${i + 1}</td><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`
+          `<tr><td>${i + 1}</td><td>${escapeHtml(r[0])}</td><td>${escapeHtml(r[1])}</td><td>${escapeHtml(r[2])}</td></tr>`
         ).join("");
 
         document.getElementById("raporTtdBlock").innerHTML = buildTtdHtml(sk, ctx, `Wali Kelas ${ctx.kelas}`);
@@ -1640,6 +1698,7 @@
           state.sekolah = Array.isArray(boot.sekolah) ? boot.sekolah : state.sekolah;
           populateSekolahSelect();
 
+          const activeCtx = getCtx();
           state.siswa = Array.isArray(boot.siswa) ? boot.siswa : [];
           state.kalender = Array.isArray(boot.kalender) ? boot.kalender : [];
           state.prota = Array.isArray(boot.prota) ? boot.prota : [];
@@ -1648,20 +1707,13 @@
             state.users = Array.isArray(boot.users) ? boot.users : [];
           }
 
-          const dataMapel = Array.isArray(boot.dataMapel) ? boot.dataMapel : [];
+          state.dataMapelRows = Array.isArray(boot.dataMapel) ? boot.dataMapel : [];
+          state.selectedTpIds = computeSelectedTpIdsForContext(activeCtx);
+
           const awal = Array.isArray(boot.asesmenAwal) ? boot.asesmenAwal : [];
           const ph = Array.isArray(boot.ph) ? boot.ph : [];
           const sts = Array.isArray(boot.sts) ? boot.sts : [];
           const asas = Array.isArray(boot.asas) ? boot.asas : [];
-
-          const ids = new Set();
-          dataMapel.forEach(dm => {
-            try {
-              const arr = JSON.parse(dm.selected_tp_ids_json || "[]");
-              if (Array.isArray(arr)) arr.forEach(id => ids.add(String(id)));
-            } catch (e) {}
-          });
-          state.selectedTpIds = [...ids];
 
           state.nilaiAwal = {};
           awal.forEach(r => { state.nilaiAwal[`${r.siswa_id}_${r.tp_id}`] = r.nilai; });
@@ -1674,6 +1726,16 @@
 
           state.nilaiAsas = {};
           asas.forEach(r => { state.nilaiAsas[`${r.siswa_id}_${r.mapel}`] = r.nilai; });
+
+          try {
+            if (activeCtx.school_id) {
+              const rpr = await SipenilaiAPI.rapor.get({
+                school_id: activeCtx.school_id,
+                semester: activeCtx.semester
+              });
+              if (Array.isArray(rpr)) state.raporServer = rpr;
+            }
+          } catch (e) {}
 
           renderAll();
 
@@ -1821,6 +1883,7 @@
       ["ctxSekolah", "ctxJenjang", "ctxKelas", "ctxRombel", "ctxSemester"].forEach(id => {
         document.getElementById(id).addEventListener("change", () => {
           populateKelasOptions();
+          state.selectedTpIds = computeSelectedTpIdsForContext(getCtx());
           renderAll();
         });
       });
@@ -1861,7 +1924,7 @@
             tempat_tanggal_rapor: document.getElementById("skTempatTgl").value.trim()
           });
           if (saved && saved.school_id) {
-            const idx = state.sekolah.findIndex(s => String(s.school_id) === String(saved.school_id));
+            const idx = state.sekolah.findIndex(s => normSchool(s.school_id) === normSchool(saved.school_id));
             if (idx >= 0) state.sekolah[idx] = saved;
             else state.sekolah.push(saved);
             document.getElementById("ctxSekolah").value = saved.school_id;
@@ -2068,6 +2131,28 @@
           toast("Nilai ASAS tersimpan.");
         } catch (err) {
           toast("Gagal simpan ASAS: " + err.message);
+        }
+      });
+
+      document.getElementById("btnRecalcRapor").addEventListener("click", async () => {
+        const ctx = getCtx();
+        if (!ctx.school_id) return toast("Pilih sekolah terlebih dahulu.");
+        const btn = document.getElementById("btnRecalcRapor");
+        btn.disabled = true;
+        try {
+          const res = await SipenilaiAPI.rapor.hitungUlang({
+            school_id: ctx.school_id,
+            semester: ctx.semester
+          });
+          if (res && Array.isArray(res.rows)) {
+            state.raporServer = res.rows;
+          }
+          renderAll();
+          toast(`Rapor dihitung ulang & disimpan (${res?.recalculated ?? state.raporServer.length} baris).`);
+        } catch (err) {
+          toast("Gagal hitung ulang rapor: " + err.message);
+        } finally {
+          btn.disabled = false;
         }
       });
 
