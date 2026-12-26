@@ -20,8 +20,9 @@ const APP_CONFIG = {
   // Batas KKTP default jika belum diatur pada TP
   DEFAULT_KKTP: 60,
 
-  // Nilai di atas angka ini = "sangat menguasai"
+  // Tabel KKTP: >= 80 sangat menguasai, >= 70 menguasai, >= 60 cukup menguasai, < 60 perlu penguatan
   NILAI_SANGAT_BAIK: 80,
+  NILAI_BAIK: 70,
 
   // Kunci penyimpanan lokal (localStorage)
   STORAGE_KEYS: {
