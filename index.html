@@ -315,7 +315,6 @@
       cursor: pointer;
     }
 
-    /* Rapor & Dokumen Cetak */
     .doc-meta-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1143,7 +1142,8 @@
         document.querySelectorAll(".admin-only").forEach(el => {
           el.classList.toggle("hidden", !isAdmin);
         });
-        document.getElementById("userInfoText").textContent = `${currentUser.name} • ${currentUser.role}`;
+        const scopeLabel = currentUser?.school_id ? ` • Scope: ${currentUser.school_id}` : "";
+        document.getElementById("userInfoText").textContent = `${currentUser.name} • ${currentUser.role}${scopeLabel}`;
         document.getElementById("modeBadge").textContent = "Terhubung ke Google Apps Script";
         buildDashboardMenuShortcuts();
       }
@@ -1633,7 +1633,7 @@
           const isAdmin = currentUser?.role === APP_CONFIG.ROLES.ADMIN;
 
           const boot = await SipenilaiAPI.bootstrap({
-            school_id: prevCtx.school_id,
+            school_id: isAdmin ? prevCtx.school_id : "",
             semester: prevCtx.semester
           });
 
