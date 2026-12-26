@@ -87,7 +87,7 @@ const SipenilaiAPI = (() => {
   async function request(action, payload = {}, options = {}) {
     const {
       requireAuth = true,
-      timeout = APP_CONFIG.REQUEST_TIMEOUT,
+      timeout = Math.max(APP_CONFIG.REQUEST_TIMEOUT || 25000, 45000),
       cacheKey = "",
       useCacheOnError = false
     } = options;
@@ -233,58 +233,45 @@ const SipenilaiAPI = (() => {
       if (err && err.isAuthError) throw err;
     }
 
-    // Jika bootstrap.get gagal atau mengembalikan kosong untuk user yang punya scope sekolah,
-    // coba ambil ulang via endpoint *.list agar sinkronisasi tidak diam-diam kosong.
-    if (!bootData || (!hasAnyData(bootData) && reqSchool)) {
-      const sekolahRows = await safeList(() => sekolah.list(), []);
-      const activeSchoolId = reqSchool || (sekolahRows[0] ? normSchool(sekolahRows[0].school_id) : "");
-
-      const [
-        siswaRows,
-        kalenderRows,
-        protaRows,
-        bankRows,
-        dataMapelRows,
-        awalRows,
-        phRows,
-        stsRows,
-        asasRows,
-        usersRows
-      ] = await Promise.all([
-        safeList(() => siswa.list({ school_id: activeSchoolId }), []),
-        safeList(() => kalender.list({ school_id: activeSchoolId, semester }), []),
-        safeList(() => protaProsem.list({ school_id: activeSchoolId }), []),
-        safeList(() => bankDataMapel.list({ school_id: activeSchoolId }), []),
-        safeList(() => dataMapel.list({ school_id: activeSchoolId }), []),
-        safeList(() => asesmenAwal.list({ school_id: activeSchoolId }), []),
-        safeList(() => penilaianHarian.list({ school_id: activeSchoolId }), []),
-        safeList(() => sts.list({ school_id: activeSchoolId }), []),
-        safeList(() => asas.list({ school_id: activeSchoolId }), []),
-        isAdmin ? safeList(() => users.list(), []) : Promise.resolve([])
-      ]);
-
-      const combined = {
-        sekolah: sekolahRows,
-        siswa: siswaRows,
-        kalender: kalenderRows,
-        prota: protaRows,
-        bankMapel: bankRows,
-        dataMapel: dataMapelRows,
-        asesmenAwal: awalRows,
-        ph: phRows,
-        sts: stsRows,
-        asas: asasRows,
-        users: usersRows
-      };
-
-      if (hasAnyData(combined) || !bootData) {
-        saveCache("bootstrap_data", combined);
-        return combined;
-      }
+    if (bootData && (hasAnyData(bootData) || !reqSchool)) {
+      saveCache("bootstrap_data", bootData);
+      return bootData;
     }
 
-    saveCache("bootstrap_data", bootData);
-    return bootData;
+    const sekolahRows = await safeList(() => sekolah.list(), []);
+    const activeSchoolId = reqSchool || (sekolahRows[0] ? normSchool(sekolahRows[0].school_id) : "");
+
+    const siswaRows = await safeList(() => siswa.list({ school_id: activeSchoolId }), []);
+    const kalenderRows = await safeList(() => kalender.list({ school_id: activeSchoolId, semester }), []);
+    const protaRows = await safeList(() => protaProsem.list({ school_id: activeSchoolId }), []);
+    const bankRows = await safeList(() => bankDataMapel.list({ school_id: activeSchoolId }), []);
+    const dataMapelRows = await safeList(() => dataMapel.list({ school_id: activeSchoolId }), []);
+
+    const [awalRows, phRows, stsRows, asasRows] = await Promise.all([
+      safeList(() => asesmenAwal.list({ school_id: activeSchoolId }), []),
+      safeList(() => penilaianHarian.list({ school_id: activeSchoolId }), []),
+      safeList(() => sts.list({ school_id: activeSchoolId }), []),
+      safeList(() => asas.list({ school_id: activeSchoolId }), [])
+    ]);
+
+    const usersRows = isAdmin ? await safeList(() => users.list(), []) : [];
+
+    const combined = {
+      sekolah: sekolahRows,
+      siswa: siswaRows,
+      kalender: kalenderRows,
+      prota: protaRows,
+      bankMapel: bankRows,
+      dataMapel: dataMapelRows,
+      asesmenAwal: awalRows,
+      ph: phRows,
+      sts: stsRows,
+      asas: asasRows,
+      users: usersRows
+    };
+
+    saveCache("bootstrap_data", combined);
+    return combined;
   }
 
   const users = {
