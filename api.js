@@ -173,46 +173,23 @@ const SipenilaiAPI = (() => {
       const schoolId = filter?.school_id || "";
       const semester = filter?.semester || "";
 
-      const sekolahRows = await sekolah.list();
+      const sekolahRows = (await sekolah.list()) || [];
       const activeSchoolId = schoolId || (sekolahRows[0] ? String(sekolahRows[0].school_id) : "");
 
-      const [
-        siswaRows,
-        kalenderRows,
-        protaRows,
-        bankRows,
-        dataMapelRows,
-        awalRows,
-        phRows,
-        stsRows,
-        asasRows,
-        usersRows
-      ] = await Promise.all([
-        siswa.list({ school_id: activeSchoolId }),
-        kalender.list({ school_id: activeSchoolId, semester }),
-        protaProsem.list({ school_id: activeSchoolId }),
-        bankDataMapel.list({ school_id: activeSchoolId }),
-        dataMapel.list({ school_id: activeSchoolId }),
-        asesmenAwal.list({ school_id: activeSchoolId }),
-        penilaianHarian.list({ school_id: activeSchoolId }),
-        sts.list({ school_id: activeSchoolId }),
-        asas.list({ school_id: activeSchoolId }),
-        isAdmin ? users.list() : Promise.resolve([])
-      ]);
-
       const combined = {
-        sekolah: sekolahRows || [],
-        siswa: siswaRows || [],
-        kalender: kalenderRows || [],
-        prota: protaRows || [],
-        bankMapel: bankRows || [],
-        dataMapel: dataMapelRows || [],
-        asesmenAwal: awalRows || [],
-        ph: phRows || [],
-        sts: stsRows || [],
-        asas: asasRows || [],
-        users: usersRows || []
+        sekolah: sekolahRows,
+        siswa: (await siswa.list({ school_id: activeSchoolId })) || [],
+        kalender: (await kalender.list({ school_id: activeSchoolId, semester })) || [],
+        prota: (await protaProsem.list({ school_id: activeSchoolId })) || [],
+        bankMapel: (await bankDataMapel.list({ school_id: activeSchoolId })) || [],
+        dataMapel: (await dataMapel.list({ school_id: activeSchoolId })) || [],
+        asesmenAwal: (await asesmenAwal.list({ school_id: activeSchoolId })) || [],
+        ph: (await penilaianHarian.list({ school_id: activeSchoolId })) || [],
+        sts: (await sts.list({ school_id: activeSchoolId })) || [],
+        asas: (await asas.list({ school_id: activeSchoolId })) || [],
+        users: isAdmin ? ((await users.list()) || []) : []
       };
+
       saveCache("bootstrap_data", combined);
       return combined;
     }
