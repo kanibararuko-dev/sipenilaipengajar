@@ -734,7 +734,7 @@
               <div class="grid-3">
                 <div class="field"><label>Mata Pelajaran</label><input id="cpMapel" required placeholder="Matematika" /></div>
                 <div class="field"><label>Total JP / Tahun (dari Kemendikbud)</label><input id="cpJp" type="number" value="144" min="16" /></div>
-                <div class="field"><label>KKTP / Batas Pantau</label><input id="cpKktp" type="number" value="70" min="0" max="100" /></div>
+                <div class="field"><label>KKTP / Batas Pantau</label><input id="cpKktp" type="number" value="60" readonly /></div>
               </div>
               <div class="field">
                 <label>Capaian Pembelajaran (CP)</label>
@@ -945,7 +945,7 @@
                     <th style="width:55px;">No</th>
                     <th style="width:190px;">Muatan Pelajaran</th>
                     <th style="width:90px;">Nilai Akhir</th>
-                    <th>Capaian Kompetensi (MAX &amp; MIN per TP)</th>
+                    <th>Capaian Kompetensi (TP tertinggi &amp; terendah)</th>
                   </tr>
                 </thead>
                 <tbody id="raporTableBody"></tbody>
@@ -994,7 +994,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261226-1"></script>
+  <script src="config.js?v=20261226-2"></script>
   <script src="api.js?v=20261226-3"></script>
   <script>
     (() => {
@@ -1340,6 +1340,21 @@
         return data;
       }
 
+      function deskripsiTp(nama, nilai, tp) {
+        const tingkat = nilai < APP_CONFIG.DEFAULT_KKTP ? "belum menguasai"
+          : (nilai > APP_CONFIG.NILAI_SANGAT_BAIK ? "sangat menguasai" : "sudah menguasai");
+        let isi = String(tp || "").replace(/^TP\s*\d+\s*[:.]\s*/i, "").replace(/\.+$/, "").trim();
+        // hindari kalimat ganda seperti "menguasai Menguasai ..."
+        if (/^menguasai\s+/i.test(isi)) isi = isi.replace(/^menguasai\s+/i, "");
+        else if (/^me/i.test(isi)) isi = "kemampuan " + isi.charAt(0).toLowerCase() + isi.slice(1);
+        return `Ananda ${nama} ${tingkat} ${isi}.`;
+      }
+
+      function statusNilai(nilai) {
+        if (nilai < APP_CONFIG.DEFAULT_KKTP) return `<span class="tag-pantau">DIPANTAU</span>`;
+        return `<span class="tag-aman">${nilai > APP_CONFIG.NILAI_SANGAT_BAIK ? "SANGAT BAIK" : "TUNTAS"}</span>`;
+      }
+
       function renderUsersTable() {
         const tbody = document.getElementById("usersTableBody");
         if (!tbody) return;
@@ -1498,8 +1513,9 @@
           aktifTp.forEach(tp => {
             const key = `${s.siswa_id}_${tp.id}`;
             const val = state.nilaiAwal[key];
-            const kktp = Number(tp.kktp || APP_CONFIG.DEFAULT_KKTP);
-            if (val !== undefined && val !== "" && Number(val) < kktp) {
+            const ph = state.nilaiPh[key];
+            const sudahTuntas = ph !== undefined && ph !== "" && Number(ph) >= APP_CONFIG.DEFAULT_KKTP;
+            if (val !== undefined && val !== "" && Number(val) < APP_CONFIG.DEFAULT_KKTP && !sudahTuntas) {
               pantauanRows.push({ siswa: s.nama, mapel: tp.mapel, tp: tp.tp, nilai: Number(val) });
             }
           });
@@ -1618,12 +1634,13 @@
             if (selAwalMapel.value !== "ALL" && tp.mapel !== selAwalMapel.value) return;
             const key = `${s.siswa_id}_${tp.id}`;
             const val = state.nilaiAwal[key] ?? "";
-            const kktp = Number(tp.kktp || APP_CONFIG.DEFAULT_KKTP);
+            const kktp = APP_CONFIG.DEFAULT_KKTP;
+            const ph = state.nilaiPh[key];
             const status = val === ""
               ? `<span class="muted">Belum diisi</span>`
-              : Number(val) < kktp
-                ? `<span class="tag-pantau">DIPANTAU</span>`
-                : `<span class="tag-aman">MEMADAI</span>`;
+              : Number(val) < kktp && ph !== undefined && ph !== "" && Number(ph) >= kktp
+                ? `<span class="tag-aman">SUDAH TUNTAS (PH ${escapeHtml(ph)})</span>`
+                : statusNilai(Number(val));
             awalRows.push(`
               <tr>
                 <td>${escapeHtml(s.nama)}</td>
@@ -1735,10 +1752,8 @@
               const sorted = [...scoredTp].sort((a, b) => b.nilai - a.nilai);
               const maxItem = sorted[0];
               const minItem = sorted[sorted.length - 1];
-              capHtml = `
-                <div style="margin-bottom:6px;"><strong>MAX (${maxItem.nilai}):</strong> Ananda ${escapeHtml(activeSiswa.nama)} menunjukkan penguasaan tertinggi dalam ${escapeHtml(maxItem.tp)}.</div>
-                <div><strong>MIN (${minItem.nilai}):</strong> Ananda ${escapeHtml(activeSiswa.nama)} perlu penguatan dalam ${escapeHtml(minItem.tp)}.</div>
-              `;
+              const items = sorted.length > 1 ? [maxItem, minItem] : [maxItem];
+              capHtml = items.map(x => `<div style="margin-bottom:6px;">${escapeHtml(deskripsiTp(activeSiswa.nama, x.nilai, x.tp))}</div>`).join("");
             }
 
             return `
@@ -2132,7 +2147,7 @@
             semester: ctx.semester,
             mapel: document.getElementById("cpMapel").value.trim(),
             jp_tahun: Number(document.getElementById("cpJp").value || 144),
-            kktp: Number(document.getElementById("cpKktp").value || 70),
+            kktp: Number(document.getElementById("cpKktp").value || 60),
             tp_items
           });
           await loadAllData(true);
