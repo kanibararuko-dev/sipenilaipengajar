@@ -2,11 +2,18 @@
  * api.js
  * Layer Komunikasi Frontend <-> Google Apps Script (Kode.gs)
  * Aplikasi SIPENILAI
+ * Versi Perbaikan Cache Berbasis Scope + Filter (school_id, semester)
  */
 
 const SipenilaiAPI = (() => {
   function normSchool(val) {
     return String(val ?? "").replace(/\s+/g, "").trim().toUpperCase();
+  }
+
+  function buildScopedCacheKey(baseKey, filter = {}) {
+    const school = normSchool(filter?.school_id) || "ALL";
+    const sem = String(filter?.semester || "ALL").trim() || "ALL";
+    return `${baseKey}__${school}__${sem}`;
   }
 
   function getConfig() {
@@ -231,6 +238,10 @@ const SipenilaiAPI = (() => {
     ].some(arr => Array.isArray(arr) && arr.length > 0);
   }
 
+  const admin = {
+    repairSchema: (target_school_id = "") => request("admin.repairSchema", { target_school_id })
+  };
+
   const users = {
     list: () => request("users.list", {}, { cacheKey: "users_list" }),
     save: async (item) => {
@@ -270,7 +281,7 @@ const SipenilaiAPI = (() => {
   };
 
   const siswa = {
-    list: (filter = {}) => request("siswa.list", filter, { cacheKey: "siswa_list" }),
+    list: (filter = {}) => request("siswa.list", filter, { cacheKey: buildScopedCacheKey("siswa_list", filter) }),
     save: async (item) => {
       const r = await request("siswa.save", item);
       clearCache("siswa_list");
@@ -292,7 +303,7 @@ const SipenilaiAPI = (() => {
   };
 
   const kalender = {
-    list: (filter = {}) => request("kalender.list", filter, { cacheKey: "kalender_list" }),
+    list: (filter = {}) => request("kalender.list", filter, { cacheKey: buildScopedCacheKey("kalender_list", filter) }),
     save: async (item) => {
       const r = await request("kalender.save", item);
       clearCache("kalender_list");
@@ -308,7 +319,7 @@ const SipenilaiAPI = (() => {
   };
 
   const protaProsem = {
-    list: (filter = {}) => request("prota.list", filter, { cacheKey: "prota_list" }),
+    list: (filter = {}) => request("prota.list", filter, { cacheKey: buildScopedCacheKey("prota_list", filter) }),
     generate: async (params) => {
       const r = await request("prota.generate", params);
       clearCache("prota_list");
@@ -325,11 +336,11 @@ const SipenilaiAPI = (() => {
   };
 
   const bankDataMapel = {
-    list: (filter = {}) => request("bankMapel.list", filter, { cacheKey: "bank_mapel_list" })
+    list: (filter = {}) => request("bankMapel.list", filter, { cacheKey: buildScopedCacheKey("bank_mapel_list", filter) })
   };
 
   const dataMapel = {
-    list: (filter = {}) => request("dataMapel.list", filter, { cacheKey: "data_mapel_list" }),
+    list: (filter = {}) => request("dataMapel.list", filter, { cacheKey: buildScopedCacheKey("data_mapel_list", filter) }),
     toggleMapelDanTP: async (payload) => {
       const r = await request("dataMapel.saveSelection", payload);
       clearCache("data_mapel_list");
@@ -339,7 +350,7 @@ const SipenilaiAPI = (() => {
   };
 
   const asesmenAwal = {
-    list: (filter = {}) => request("asesmenAwal.list", filter, { cacheKey: "awal_list" }),
+    list: (filter = {}) => request("asesmenAwal.list", filter, { cacheKey: buildScopedCacheKey("awal_list", filter) }),
     saveBatch: async (payload) => {
       const r = await request("asesmenAwal.saveBatch", payload);
       clearCache("awal_list");
@@ -350,7 +361,7 @@ const SipenilaiAPI = (() => {
   };
 
   const penilaianHarian = {
-    list: (filter = {}) => request("ph.list", filter, { cacheKey: "ph_list" }),
+    list: (filter = {}) => request("ph.list", filter, { cacheKey: buildScopedCacheKey("ph_list", filter) }),
     saveBatch: async (payload) => {
       const r = await request("ph.saveBatch", payload);
       clearCache("ph_list");
@@ -360,7 +371,7 @@ const SipenilaiAPI = (() => {
   };
 
   const sts = {
-    list: (filter = {}) => request("sts.list", filter, { cacheKey: "sts_list" }),
+    list: (filter = {}) => request("sts.list", filter, { cacheKey: buildScopedCacheKey("sts_list", filter) }),
     saveBatch: async (payload) => {
       const r = await request("sts.saveBatch", payload);
       clearCache("sts_list");
@@ -370,7 +381,7 @@ const SipenilaiAPI = (() => {
   };
 
   const asas = {
-    list: (filter = {}) => request("asas.list", filter, { cacheKey: "asas_list" }),
+    list: (filter = {}) => request("asas.list", filter, { cacheKey: buildScopedCacheKey("asas_list", filter) }),
     saveBatch: async (payload) => {
       const r = await request("asas.saveBatch", payload);
       clearCache("asas_list");
@@ -380,7 +391,7 @@ const SipenilaiAPI = (() => {
   };
 
   const rapor = {
-    get: (filter = {}) => request("rapor.get", filter, { cacheKey: "rapor_list" }),
+    get: (filter = {}) => request("rapor.get", filter, { cacheKey: buildScopedCacheKey("rapor_list", filter) }),
     hitungUlang: (payload) => request("rapor.recalculate", payload)
   };
 
@@ -392,21 +403,27 @@ const SipenilaiAPI = (() => {
       ? normSchool(filter?.school_id)
       : (sessionSchool && sessionSchool !== "ALL" ? sessionSchool : normSchool(filter?.school_id));
     const semester = String(filter?.semester || "").trim();
+    const force = Boolean(filter?.force);
 
     const queryFilter = {
       school_id: reqSchool,
       semester
     };
+    const cacheKey = buildScopedCacheKey("bootstrap_data", queryFilter);
+
+    if (force) {
+      clearCache("bootstrap_data");
+    }
 
     let bootData = null;
     try {
-      bootData = await request("bootstrap.get", queryFilter, { cacheKey: "bootstrap_data" });
+      bootData = await request("bootstrap.get", queryFilter, { cacheKey });
     } catch (err) {
       if (err && err.isAuthError) throw err;
     }
 
     if (bootData && (hasAnyData(bootData) || !reqSchool)) {
-      saveCache("bootstrap_data", bootData);
+      saveCache(cacheKey, bootData);
       return bootData;
     }
 
@@ -442,7 +459,7 @@ const SipenilaiAPI = (() => {
       users: usersRows
     };
 
-    saveCache("bootstrap_data", combined);
+    saveCache(cacheKey, combined);
     return combined;
   }
 
@@ -457,6 +474,7 @@ const SipenilaiAPI = (() => {
     login,
     logout,
     bootstrap,
+    admin,
     users,
     sekolah,
     rombel,
