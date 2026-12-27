@@ -338,6 +338,17 @@
       margin: 14px 0 8px;
       font-size: 13.5px;
     }
+    .prosem-judul { font-weight: 700; margin: 10px 0 4px; }
+    .prosem-table { font-size: 12px; }
+    .prosem-table th, .prosem-table td { border: 1px solid #9db0a6; padding: 3px 4px; }
+    .prosem-table th { position: static; text-align: center; }
+    .prosem-table .mg { text-align: center; width: 24px; min-width: 24px; }
+    .prosem-table .materi { min-width: 200px; }
+    .prosem-table .mapel { min-width: 130px; }
+    .prosem-table .tanda { background: #dce5e0; font-weight: 700; vertical-align: middle; }
+    .prosem-table .tanda span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+    .prosem-table .kosong { background: #eee; }
+    #kalMingguBody select { padding: 5px 6px; min-width: 105px; }
     .ttd-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -407,6 +418,12 @@
       #printArea .doc-meta-grid { grid-template-columns: 1fr 1fr; border: 0; background: none; padding: 0; }
       #printArea .grid-2 { grid-template-columns: 1fr 1fr; }
       #printArea .print-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+      #printArea table.prosem-table { font-size: 9px; }
+      #printArea table.prosem-table th, #printArea table.prosem-table td { padding: 2px; }
+      #printArea table.prosem-table .mg { width: 5.6mm; min-width: 0; }
+      #printArea table.prosem-table .materi, #printArea table.prosem-table .mapel { min-width: 0; }
+      #printArea table.prosem-table .materi { width: 48mm; }
+      #printArea table.prosem-table .mapel { width: 30mm; }
     }
   </style>
 </head>
@@ -735,11 +752,20 @@
         <section id="tab-kalender" class="tab-panel hidden">
           <div class="card">
             <h2>Kalender Akademik Daerah (Admin)</h2>
-            <form id="kalenderForm" class="grid-3">
-              <div class="field"><label>Tahun Ajaran</label><input id="kalTa" value="2026/2027" /></div>
-              <div class="field"><label>Minggu Efektif Semester Ini</label><input id="kalEfektif" type="number" value="16" min="4" max="30" /></div>
-              <div class="field" style="justify-content:flex-end;">
-                <button type="submit" class="btn btn-primary">Simpan Kalender</button>
+            <form id="kalenderForm">
+              <div class="grid-3">
+                <div class="field"><label>Tahun Ajaran</label><input id="kalTa" value="2026/2027" /></div>
+                <div class="field"><label>Minggu Efektif (terhitung otomatis)</label><input id="kalEfektif" type="number" readonly /></div>
+                <div class="field" style="justify-content:flex-end;">
+                  <button type="submit" class="btn btn-primary">Simpan Kalender</button>
+                </div>
+              </div>
+              <div class="muted" style="margin-bottom:8px;">Tandai tiap minggu untuk semester yang dipilih di bagian atas. Berlaku untuk semua kelas dan mapel pada PROSEM.</div>
+              <div class="table-wrap" style="margin-bottom:12px;">
+                <table>
+                  <thead><tr><th>Bulan</th><th>Minggu 1</th><th>Minggu 2</th><th>Minggu 3</th><th>Minggu 4</th><th>Minggu 5</th></tr></thead>
+                  <tbody id="kalMingguBody"></tbody>
+                </table>
               </div>
             </form>
             <div id="kalenderInfo" class="muted">Memuat data kalender...</div>
@@ -822,22 +848,12 @@
 
           <div class="card">
             <h3>Program Semester (PROSEM) — Semester 1 (Ganjil)</h3>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Urutan</th><th>Mapel</th><th>Deskripsi TP</th><th>JP</th><th>Minggu Efektif</th></tr></thead>
-                <tbody id="prosem1TableBody"></tbody>
-              </table>
-            </div>
+            <div class="table-wrap" id="prosem1Wrap"></div>
           </div>
 
           <div class="card">
             <h3>Program Semester (PROSEM) — Semester 2 (Genap)</h3>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Urutan</th><th>Mapel</th><th>Deskripsi TP</th><th>JP</th><th>Minggu Efektif</th></tr></thead>
-                <tbody id="prosem2TableBody"></tbody>
-              </table>
-            </div>
+            <div class="table-wrap" id="prosem2Wrap"></div>
             <div id="protaTtdBlock"></div>
           </div>
         </section>
@@ -1079,6 +1095,8 @@
         sekolah: [],
         siswa: [],
         kalender: [],
+        kalenderSemua: [],
+        kalDraft: {},              // tanda minggu yang belum disimpan
         prota: [],
         bankMapel: [],
         dataMapelRows: [],
@@ -1303,6 +1321,118 @@
         const el = document.activeElement;
         if (!el) return false;
         return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
+      }
+
+      // ===== Kalender mingguan & PROSEM =====
+      const BULAN = { "Ganjil (1)": [["7","Juli"],["8","Agustus"],["9","September"],["10","Oktober"],["11","November"],["12","Desember"]],
+        "Genap (2)": [["1","Januari"],["2","Februari"],["3","Maret"],["4","April"],["5","Mei"],["6","Juni"]] };
+      const TANDA = [["E","Efektif"],["-","Tidak ada"],["LIBUR","Libur"],["LS","LS"],["AH","AH"],["STS","STS"],["ASAS","ASAS"]];
+
+      function kalTersimpan(semester) {
+        const school = getCtx().school_id;
+        const k = state.kalenderSemua.find(r => normSchool(r.school_id) === school && String(r.semester).trim() === semester);
+        try { return k && k.minggu_json ? { ta: k.ta, tanda: JSON.parse(k.minggu_json) } : null; } catch (e) { return null; }
+      }
+
+      function kalKey() { const c = getCtx(); return `${c.school_id}|${c.semester}`; }
+
+      function renderKalenderMinggu() {
+        const semester = getCtx().semester;
+        const simpan = kalTersimpan(semester);
+        const tanda = state.kalDraft[kalKey()] || simpan?.tanda || {};
+        document.getElementById("kalMingguBody").innerHTML = BULAN[semester].map(([no, nama]) => `
+          <tr data-bulan="${no}"><td><strong>${nama}</strong></td>${[0,1,2,3,4].map(i => {
+            const v = tanda[no]?.[i] || (i < 4 ? "E" : "-");
+            return `<td><select>${TANDA.map(([k, l]) => `<option value="${k}"${k === v ? " selected" : ""}>${l}</option>`).join("")}</select></td>`;
+          }).join("")}</tr>`).join("");
+        hitungEfektif();
+      }
+
+      function bacaKalenderMinggu() {
+        const hasil = {};
+        document.querySelectorAll("#kalMingguBody tr").forEach(tr => {
+          hasil[tr.dataset.bulan] = [...tr.querySelectorAll("select")].map(s => s.value);
+        });
+        return hasil;
+      }
+
+      function hitungEfektif() {
+        document.getElementById("kalEfektif").value = Object.values(bacaKalenderMinggu()).flat().filter(v => v === "E").length;
+      }
+
+      // JP dibagikan berurutan ke minggu efektif; sisa kapasitas menjadi Cadangan
+      function tabelProsem(rows, semester, mapel) {
+        const bulan = BULAN[semester];
+        const simpan = kalTersimpan(semester);
+        const minggu = bulan.flatMap(([no]) => [0,1,2,3,4].map(i => simpan ? (simpan.tanda[no]?.[i] || "-") : ""));
+        const efektif = minggu.filter(k => k === "E").length;
+        const total = rows.reduce((a, p) => a + (Number(p.jp) || 0), 0);
+
+        const induk = mapelKelas(getCtx().kelas).find(m => m.mapel === mapel);
+        const pekan = ["6","9","12"].includes(getCtx().kelas) ? 32 : 36;
+        const jpMinggu = efektif ? Math.max(Math.round((Number(induk?.jp_tahun) || 0) / pekan), Math.ceil(total / efektif), 1) : 0;
+        const sisa = minggu.map(k => k === "E" ? jpMinggu : 0);
+        let posisi = 0;
+        const ambil = (jp) => {
+          const isi = minggu.map(() => 0);
+          while (jp > 0 && posisi < sisa.length) {
+            const n = Math.min(jp, sisa[posisi]);
+            isi[posisi] += n; sisa[posisi] -= n; jp -= n;
+            if (!sisa[posisi]) posisi++;
+          }
+          return isi;
+        };
+
+        const baris = [];
+        rows.forEach(p => {
+          const sub = String(p.sub_bab || "").split(";").map(x => x.trim()).filter(Boolean)
+            .map(x => `<br/>• ${escapeHtml(x)}`).join("");
+          baris.push({ no: `ATP-${escapeHtml(p.urutan)}`, bab: p.bab || "", label: escapeHtml(p.tp) + sub, jp: Number(p.jp) || 0, isi: ambil(Number(p.jp) || 0) });
+        });
+        const cadangan = sisa.reduce((a, b) => a + b, 0);
+        if (efektif) baris.push({ label: "<em>Cadangan</em>", jp: cadangan, isi: [...sisa] });
+
+        // Sel Mata Pelajaran / Bab digabung untuk TP berurutan dalam Bab yang sama
+        const selBab = (i) => {
+          const b = baris[i].bab;
+          if (b === undefined) return "<td></td>";
+          if (i > 0 && baris[i - 1].bab === b) return "";
+          let n = 1;
+          while (baris[i + n] && baris[i + n].bab === b) n++;
+          return `<td class="mapel" rowspan="${n}"><strong>${escapeHtml(mapel)}</strong>${b ? `<br/>${escapeHtml(b)}` : ""}</td>`;
+        };
+
+        // Minggu LS/AH/STS/ASAS/Libur ditulis sekali, memanjang ke bawah
+        const khusus = (k) => k && k !== "E" && k !== "-";
+        const sel = (b, i) => minggu.map((k, m) => {
+          if (khusus(k)) return i === 0 ? `<td class="mg tanda" rowspan="${b}"><span>${k}</span></td>` : "";
+          const n = baris[i].isi?.[m];
+          return `<td class="mg${k === "-" ? " kosong" : ""}">${n || ""}</td>`;
+        }).join("");
+
+        const badan = baris.map((r, i) => `<tr><td>${r.no || ""}</td>${selBab(i)}<td class="materi">${r.label}</td><td class="mg">${r.jp ?? ""}</td>${sel(baris.length, i)}<td></td></tr>`).join("");
+        const jumlah = minggu.map((k, m) => {
+          if (khusus(k)) return `<td class="mg tanda"></td>`;
+          return `<td class="mg${k === "-" ? " kosong" : ""}"><strong>${k === "E" ? jpMinggu : ""}</strong></td>`;
+        }).join("");
+
+        return `<div class="prosem-judul">${escapeHtml(mapel)}${efektif ? ` — ${jpMinggu} JP/minggu` : ""}</div>
+          <table class="prosem-table">
+            <thead>
+              <tr><th rowspan="2">Urutan</th><th rowspan="2" class="mapel">Mata Pelajaran / Bab</th><th rowspan="2" class="materi">Deskripsi Tujuan Pembelajaran</th><th rowspan="2">JP</th>${bulan.map(([, n]) => `<th colspan="5">${n}</th>`).join("")}<th rowspan="2">Ket.</th></tr>
+              <tr>${bulan.map(() => [1,2,3,4,5].map(i => `<th class="mg">${i}</th>`).join("")).join("")}</tr>
+            </thead>
+            <tbody>${badan}<tr><td></td><td></td><td><strong>Jumlah</strong></td><td class="mg"><strong>${efektif ? total + cadangan : total}</strong></td>${jumlah}<td></td></tr></tbody>
+          </table>`;
+      }
+
+      function renderProsem(id, rows, semester, kosong) {
+        const wrap = document.getElementById(id);
+        if (!rows.length) { wrap.innerHTML = `<div class="muted" style="padding:10px;">${kosong}</div>`; return; }
+        const peringatan = kalTersimpan(semester) ? ""
+          : `<div class="login-error no-print">Minggu semester ini belum ditandai admin di Kalender Akademik, jadi JP belum dibagi ke minggu.</div>`;
+        const mapels = [...new Set(rows.map(p => p.mapel))];
+        wrap.innerHTML = peringatan + mapels.map(m => tabelProsem(rows.filter(p => p.mapel === m), semester, m)).join("");
       }
 
       function computeSelectedTpIdsForContext(ctx) {
@@ -1766,15 +1896,12 @@
           ? barisTp(protaTahunan)
           : `<tr><td colspan="5" class="muted">Belum ada data PROTA.</td></tr>`;
 
+        renderKalenderMinggu();
         const sem1 = protaFiltered.filter(p => String(p.semester).includes("Ganjil") || String(p.semester).includes("1"));
-        document.getElementById("prosem1TableBody").innerHTML = sem1.length
-          ? barisTp(sem1)
-          : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 1.</td></tr>`;
+        renderProsem("prosem1Wrap", sem1, "Ganjil (1)", "Belum ada PROSEM Semester 1.");
 
         const sem2 = protaFiltered.filter(p => String(p.semester).includes("Genap") || String(p.semester).includes("2"));
-        document.getElementById("prosem2TableBody").innerHTML = sem2.length
-          ? barisTp(sem2)
-          : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 2.</td></tr>`;
+        renderProsem("prosem2Wrap", sem2, "Genap (2)", "Belum ada PROSEM Semester 2.");
 
         document.getElementById("protaTtdBlock").innerHTML = buildTtdHtml(sk, ctx, `Wali Kelas ${ctx.kelas}`);
 
@@ -2003,6 +2130,9 @@
           const activeCtx = getCtx();
           state.siswa = Array.isArray(boot.siswa) ? boot.siswa : [];
           state.kalender = Array.isArray(boot.kalender) ? boot.kalender : [];
+          state.kalenderSemua = Array.isArray(boot.kalenderSemua) ? boot.kalenderSemua : [];
+          const kalAktif = kalTersimpan(getCtx().semester);
+          if (kalAktif?.ta && !state.kalDraft[kalKey()]) document.getElementById("kalTa").value = kalAktif.ta;
           state.prota = Array.isArray(boot.prota) ? boot.prota : [];
           state.bankMapel = Array.isArray(boot.bankMapel) ? boot.bankMapel : [];
           if (isAdmin) {
@@ -2136,7 +2266,9 @@
           namaFile = `${["PROTA", "PROSEM Semester 1", "PROSEM Semester 2"][index]} Kelas ${ctx.kelas} ${namaMapel}`;
         }
 
-        document.getElementById("printArea").innerHTML = `
+        // PROSEM dicetak mendatar agar 30 kolom minggu muat
+        const mendatar = jenis.startsWith("prosem") ? "<style>@page { size: A4 landscape; margin: 0; }</style>" : "";
+        document.getElementById("printArea").innerHTML = `${mendatar}
           <table class="print-page">
             <thead><tr><td><div class="print-space"></div></td></tr></thead>
             <tbody><tr><td>${isi}</td></tr></tbody>
@@ -2523,18 +2655,26 @@
       document.getElementById("kalenderForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         const ctx = getCtx();
+        const key = kalKey();
         try {
           await SipenilaiAPI.kalender.save({
             school_id: ctx.school_id,
             semester: ctx.semester,
             ta: document.getElementById("kalTa").value.trim(),
-            minggu_efektif: Number(document.getElementById("kalEfektif").value || 16)
+            minggu_efektif: Number(document.getElementById("kalEfektif").value),
+            minggu_json: JSON.stringify(bacaKalenderMinggu())
           });
+          delete state.kalDraft[key];
           await loadAllData(true);
           toast("Kalender akademik tersimpan.");
         } catch (err) {
           toast("Gagal simpan kalender: " + err.message);
         }
+      });
+
+      document.getElementById("kalMingguBody").addEventListener("change", () => {
+        state.kalDraft[kalKey()] = bacaKalenderMinggu();
+        hitungEfektif();
       });
 
       document.getElementById("btnSaveDataMapel").addEventListener("click", async () => {
