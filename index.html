@@ -1125,6 +1125,7 @@
   <dialog id="drafDialog" class="draf-dialog">
     <strong>Periksa nilai sebelum disimpan ke Spreadsheet</strong>
     <div class="muted">Nilai di daftar ini baru tersimpan di perangkat ini.</div>
+    <div id="drafPeringatan" class="tag-pantau hidden"></div>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Siswa</th><th>Jenis</th><th>Mapel / TP</th><th>Semester</th><th>Lama</th><th>Baru</th><th></th></tr></thead>
@@ -1650,7 +1651,7 @@
 
         const lama = nilaiTersimpan(d);
         if (salah || inp.value === "" || (lama !== "" && Number(lama) === n)) delete draf[key];
-        else draf[key] = { ...d, nilai: n };
+        else draf[key] = { ...d, nilai: n, dasar: draf[key]?.dasar ?? String(lama) };
         tulisDraf();
         buildNilaiMaps();
         tandaiDraf();
@@ -1680,6 +1681,12 @@
             <td><button type="button" class="btn btn-outline btn-sm" data-batal="${escapeHtml(key)}">Batalkan</button></td></tr>`;
         }).join("") || `<tr><td colspan="7" class="muted">Tidak ada nilai yang menunggu disimpan.</td></tr>`;
         document.getElementById("drafSimpan").disabled = !rows.length;
+        // Juli-Desember = Ganjil, Januari-Juni = Genap
+        const kini = new Date().getMonth() >= 6 ? "Ganjil (1)" : "Genap (2)";
+        const beda = rows.some(([, d]) => d.semester !== kini);
+        const awas = document.getElementById("drafPeringatan");
+        awas.textContent = beda ? `Periksa semester: menurut tanggal hari ini sekarang semester ${kini}.` : "";
+        awas.classList.toggle("hidden", !beda);
       }
 
       function bukaDraf(jenis) {
@@ -1702,7 +1709,7 @@
             const { jenis, school, semester } = isi[0][1];
             const items = isi.map(([, d]) => ({ siswa_id: d.siswa, mapel: d.mapel, nilai: d.nilai,
               ...(fieldRef(jenis) === "tp_id" ? { tp_id: d.ref } : {}),
-              ...(d.rincian ? { rincian: d.rincian, dasar: d.dasar } : {}) }));
+              ...(d.rincian ? { rincian: d.rincian } : {}), ...(typeof d.dasar === "string" ? { dasar: d.dasar } : {}) }));
             await api[jenis].saveBatch({ school_id: school, semester, items });
             // catat sebagai tersimpan, lalu hapus draf yang tidak diubah lagi selama proses
             isi.forEach(([key, d]) => {
@@ -1719,7 +1726,8 @@
           toast(`${jumlah} nilai tersimpan ke Spreadsheet.`);
           await loadAllData(true);
         } catch (err) {
-          toast(`Gagal menyimpan: ${err.message}. Nilai yang belum terkirim tetap aman di perangkat ini.`);
+          toast(`Gagal menyimpan: ${err.message} Nilai yang belum terkirim tetap aman di perangkat ini.`);
+          await loadAllData(true).catch(() => {});
         } finally {
           tombol.textContent = "Simpan ke Spreadsheet";
           buildNilaiMaps();
@@ -2864,6 +2872,9 @@
           );
           document.getElementById("loginView").classList.add("hidden");
           document.getElementById("appShell").classList.remove("hidden");
+          if (["admin123", "guru123"].includes(document.getElementById("loginPassword").value)) {
+            alert("Akun ini masih memakai kata sandi bawaan. Minta admin menggantinya di menu Kelola Akun.");
+          }
           populateKelasOptions();
           applyRoleUI();
           muatDraf();
@@ -3098,6 +3109,14 @@
 
       [["btnSaveAwal", "awal"], ["btnSavePh", "ph"], ["btnSaveSts", "sts"], ["btnSaveAsas", "asas"]].forEach(([id, jenis]) => {
         document.getElementById(id).addEventListener("click", () => bukaDraf(jenis));
+      });
+      // Enter = pindah ke kotak nilai berikutnya
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || !e.target.matches?.(".inp-awal, .inp-ph, .inp-sts, .inp-asas")) return;
+        e.preventDefault();
+        const semua = [...e.target.closest("tbody").querySelectorAll("input[type=number]")];
+        const next = semua[semua.indexOf(e.target) + 1];
+        if (next) { next.focus(); next.select(); }
       });
       document.getElementById("phTableBody").addEventListener("click", (e) => {
         const b = e.target.closest(".btn-rincian");
