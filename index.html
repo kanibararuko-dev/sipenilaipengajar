@@ -1746,19 +1746,34 @@
           ? `TA ${kal.ta} • ${kal.minggu_efektif} minggu efektif (${ctx.semester}).`
           : "Belum ada kalender tersimpan untuk konteks aktif (default: 16 minggu efektif).";
 
+        // Baris judul Bab muncul setiap kali Bab atau mapel berganti
+        const barisTp = (rows) => {
+          let terakhir = "";
+          return rows.map(p => {
+            const kunci = `${p.mapel}|${p.bab || ""}`;
+            const judul = p.bab && kunci !== terakhir
+              ? `<tr><td colspan="5"><strong>${escapeHtml(p.mapel)} — ${escapeHtml(p.bab)}</strong></td></tr>`
+              : "";
+            terakhir = kunci;
+            const sub = String(p.sub_bab || "").split(";").map(x => x.trim()).filter(Boolean)
+              .map(x => `<br/>• ${escapeHtml(x)}`).join("");
+            return `${judul}<tr><td>ATP-${escapeHtml(p.urutan)}</td><td>${escapeHtml(p.mapel)}</td><td>${escapeHtml(p.tp)}${sub}</td><td>${escapeHtml(p.jp)} JP</td><td>${escapeHtml(p.minggu)} minggu</td></tr>`;
+          }).join("");
+        };
+
         const protaTahunan = [...new Map(protaFiltered.map(p => [p.tp_id || p.id, p])).values()];
         document.getElementById("protaTableBody").innerHTML = protaTahunan.length
-          ? protaTahunan.map(p => `<tr><td>ATP-${escapeHtml(p.urutan)}</td><td>${escapeHtml(p.mapel)}</td><td>${escapeHtml(p.tp)}</td><td>${escapeHtml(p.jp)} JP</td><td>${escapeHtml(p.minggu)} minggu</td></tr>`).join("")
+          ? barisTp(protaTahunan)
           : `<tr><td colspan="5" class="muted">Belum ada data PROTA.</td></tr>`;
 
         const sem1 = protaFiltered.filter(p => String(p.semester).includes("Ganjil") || String(p.semester).includes("1"));
         document.getElementById("prosem1TableBody").innerHTML = sem1.length
-          ? sem1.map(p => `<tr><td>ATP-${escapeHtml(p.urutan)}</td><td>${escapeHtml(p.mapel)}</td><td>${escapeHtml(p.tp)}</td><td>${escapeHtml(p.jp)} JP</td><td>${escapeHtml(p.minggu)} minggu</td></tr>`).join("")
+          ? barisTp(sem1)
           : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 1.</td></tr>`;
 
         const sem2 = protaFiltered.filter(p => String(p.semester).includes("Genap") || String(p.semester).includes("2"));
         document.getElementById("prosem2TableBody").innerHTML = sem2.length
-          ? sem2.map(p => `<tr><td>ATP-${escapeHtml(p.urutan)}</td><td>${escapeHtml(p.mapel)}</td><td>${escapeHtml(p.tp)}</td><td>${escapeHtml(p.jp)} JP</td><td>${escapeHtml(p.minggu)} minggu</td></tr>`).join("")
+          ? barisTp(sem2)
           : `<tr><td colspan="5" class="muted">Belum ada PROSEM Semester 2.</td></tr>`;
 
         document.getElementById("protaTtdBlock").innerHTML = buildTtdHtml(sk, ctx, `Wali Kelas ${ctx.kelas}`);
