@@ -2312,6 +2312,80 @@
         document.getElementById("raporTtdBlock").innerHTML = buildTtdHtml(sk, ctx, `Wali Kelas ${ctx.kelas}`);
       }
 
+      function terapkanData(boot) {
+      state.sekolah = Array.isArray(boot.sekolah) ? boot.sekolah : state.sekolah;
+      populateSekolahSelect();
+
+                state.siswa = Array.isArray(boot.siswa) ? boot.siswa : [];
+      state.kalender = Array.isArray(boot.kalender) ? boot.kalender : [];
+      state.rombel = Array.isArray(boot.rombel) ? boot.rombel : [];
+      state.kalenderSemua = Array.isArray(boot.kalenderSemua) ? boot.kalenderSemua : [];
+      const kalAktif = kalTersimpan(getCtx().semester);
+      if (kalAktif?.ta && !state.kalDraft[kalKey()]) document.getElementById("kalTa").value = kalAktif.ta;
+      state.prota = Array.isArray(boot.prota) ? boot.prota : [];
+      state.bankMapel = Array.isArray(boot.bankMapel) ? boot.bankMapel : [];
+      if (Array.isArray(boot.users)) {
+        state.users = Array.isArray(boot.users) ? boot.users : [];
+      }
+
+      state.dataMapelRows = Array.isArray(boot.dataMapel) ? boot.dataMapel : [];
+      const awal = Array.isArray(boot.asesmenAwal) ? boot.asesmenAwal : [];
+      const ph = Array.isArray(boot.ph) ? boot.ph : [];
+      const sts = Array.isArray(boot.sts) ? boot.sts : [];
+      const asas = Array.isArray(boot.asas) ? boot.asas : [];
+
+      state.nilaiRows = { awal, ph, sts, asas };
+      state.raporTambahan = Array.isArray(boot.raporTambahan) ? boot.raporTambahan : [];
+      state.bankInduk = Array.isArray(boot.bankInduk) ? boot.bankInduk : [];
+      state.cpMapel = Array.isArray(boot.cpMapel) ? boot.cpMapel : [];
+      state.perencanaan = Array.isArray(boot.perencanaan) ? boot.perencanaan : [];
+      chooseInitialContext();
+      const ctxNow = getCtx();
+      state.selectedTpIds = computeSelectedTpIdsForContext(ctxNow);
+      buildNilaiMaps();
+      }
+
+      // ===== Tanpa internet: salinan data terakhir di perangkat =====
+      const kunciPerangkat = (jenis) => `sipenilai_${jenis}_v1_${currentUser?.user_id || currentUser?.username || ""}`;
+
+      function simpanSalinan(boot) {
+        try {
+          const { users, ...data } = boot;   // daftar akun tidak disimpan di perangkat
+          localStorage.setItem(kunciPerangkat("data"), JSON.stringify({ waktu: Date.now(), data }));
+        } catch (e) {}
+      }
+
+      let waktuSalinan = 0;
+      function pakaiSalinan() {
+        try {
+          const simpan = JSON.parse(localStorage.getItem(kunciPerangkat("data")) || "null");
+          if (!simpan) return false;
+          waktuSalinan = simpan.waktu;
+          terapkanData(simpan.data);
+          renderAll();
+          tandaiOffline();
+          return true;
+        } catch (e) { return false; }
+      }
+
+      function tandaiOffline() {
+        const kapan = waktuSalinan ? new Date(waktuSalinan).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "-";
+        document.getElementById("modeBadge").textContent = `Belum tersambung • memakai data ${kapan}`;
+      }
+
+      // Isian rapor dan susunan TP yang belum dikirim juga dipertahankan saat halaman ditutup
+      function muatIsian() {
+        try {
+          const x = JSON.parse(localStorage.getItem(kunciPerangkat("isian")) || "{}");
+          state.raporDraft = x.rapor || {};
+          state.rencanaDraft = x.rencana || {};
+        } catch (e) {}
+      }
+      function tulisIsian() {
+        if (!currentUser) return;
+        try { localStorage.setItem(kunciPerangkat("isian"), JSON.stringify({ rapor: state.raporDraft, rencana: state.rencanaDraft })); } catch (e) {}
+      }
+
       // Permintaan muat ulang diantrekan agar data lama tidak menimpa data yang baru disimpan
       function loadAllData(silent = false, auto = false) {
         const task = syncQueue.then(() => currentUser ? doLoadAllData(silent, auto) : undefined);
@@ -2338,38 +2412,10 @@
 
           // Jangan menimpa isian yang mulai diketik saat sinkron otomatis berjalan
           if (auto && (hasUnsaved || isUserTyping())) return;
+          const activeCtx = { school_id: prevCtx.school_id, semester: prevCtx.semester };
 
-          state.sekolah = Array.isArray(boot.sekolah) ? boot.sekolah : state.sekolah;
-          populateSekolahSelect();
-
-          const activeCtx = getCtx();
-          state.siswa = Array.isArray(boot.siswa) ? boot.siswa : [];
-          state.kalender = Array.isArray(boot.kalender) ? boot.kalender : [];
-          state.rombel = Array.isArray(boot.rombel) ? boot.rombel : [];
-          state.kalenderSemua = Array.isArray(boot.kalenderSemua) ? boot.kalenderSemua : [];
-          const kalAktif = kalTersimpan(getCtx().semester);
-          if (kalAktif?.ta && !state.kalDraft[kalKey()]) document.getElementById("kalTa").value = kalAktif.ta;
-          state.prota = Array.isArray(boot.prota) ? boot.prota : [];
-          state.bankMapel = Array.isArray(boot.bankMapel) ? boot.bankMapel : [];
-          if (isAdmin) {
-            state.users = Array.isArray(boot.users) ? boot.users : [];
-          }
-
-          state.dataMapelRows = Array.isArray(boot.dataMapel) ? boot.dataMapel : [];
-          const awal = Array.isArray(boot.asesmenAwal) ? boot.asesmenAwal : [];
-          const ph = Array.isArray(boot.ph) ? boot.ph : [];
-          const sts = Array.isArray(boot.sts) ? boot.sts : [];
-          const asas = Array.isArray(boot.asas) ? boot.asas : [];
-
-          state.nilaiRows = { awal, ph, sts, asas };
-          state.raporTambahan = Array.isArray(boot.raporTambahan) ? boot.raporTambahan : [];
-          state.bankInduk = Array.isArray(boot.bankInduk) ? boot.bankInduk : [];
-          state.cpMapel = Array.isArray(boot.cpMapel) ? boot.cpMapel : [];
-          state.perencanaan = Array.isArray(boot.perencanaan) ? boot.perencanaan : [];
-          chooseInitialContext();
-          const ctxNow = getCtx();
-          state.selectedTpIds = computeSelectedTpIdsForContext(ctxNow);
-          buildNilaiMaps();
+          terapkanData(boot);
+          simpanSalinan(boot);
           state.raporServer = [];
 
           try {
@@ -2384,6 +2430,7 @@
 
           renderAll();
 
+          waktuSalinan = Date.now();
           const jam = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
           document.getElementById("modeBadge").textContent = `Terhubung • Sync ${jam}`;
           if (!silent) toast("Data berhasil dimuat ulang dari Spreadsheet.");
@@ -2397,6 +2444,7 @@
             return;
           }
           renderAll();
+          tandaiOffline();
           if (!silent) toast("Gagal memuat sebagian data: " + (err?.message || "Kesalahan jaringan."));
           throw err;
         } finally {
@@ -2424,6 +2472,8 @@
         populateKelasOptions();
         applyRoleUI();
         muatDraf();
+        muatIsian();
+        pakaiSalinan();          // tampil segera, lalu diperbarui bila ada internet
 
         try {
           await loadAllData(true);
@@ -2435,7 +2485,7 @@
             document.getElementById("loginView").classList.remove("hidden");
             showLoginError("Sesi berakhir, silakan login kembali.");
           } else {
-            toast("Koneksi terganggu, klik Muat Ulang untuk menyinkronkan.");
+            toast("Tidak ada internet. Nilai tetap bisa diisi dan disimpan sebagai draf.");
           }
         }
       }
@@ -2702,6 +2752,7 @@
           populateKelasOptions();
           applyRoleUI();
           muatDraf();
+          muatIsian();
           await loadAllData(true);
           toast(`Selamat datang, ${currentUser.name}`);
         } catch (err) {
@@ -2713,6 +2764,8 @@
       });
 
       document.getElementById("logoutBtn").addEventListener("click", async () => {
+        if (!confirm("Keluar? Untuk masuk lagi diperlukan internet." + (daftarDraf().length ? ` ${daftarDraf().length} nilai draf tetap tersimpan di perangkat ini.` : ""))) return;
+        localStorage.removeItem(kunciPerangkat("data"));
         await SipenilaiAPI.logout();
         location.reload();
       });
@@ -2969,6 +3022,17 @@
           btn.disabled = false;
         }
       });
+
+      // setiap perubahan isian disalin ke perangkat
+      ["input", "change", "click"].forEach(t => document.addEventListener(t, () => setTimeout(tulisIsian, 0)));
+      window.addEventListener("pagehide", tulisIsian);
+      window.addEventListener("online", () => {
+        if (!currentUser) return;
+        loadAllData(true).then(() => toast(daftarDraf().length ? "Internet kembali. Klik Periksa & Simpan." : "Internet kembali.")).catch(() => {});
+      });
+      window.addEventListener("offline", () => { if (currentUser) tandaiOffline(); });
+      // menyimpan berkas aplikasi di perangkat agar bisa dibuka tanpa internet
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
       restoreSession();
     })();
