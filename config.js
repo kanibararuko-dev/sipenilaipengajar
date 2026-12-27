@@ -9,8 +9,8 @@
 // Jangan ubah kode "utama" dan jangan ganti kode yang sudah dipakai (draf nilai ikut kode).
 const DAFTAR_SEKOLAH = {
   utama: {
-    nama: "SD Latihan",
-    url: "https://script.google.com/macros/s/AKfycby8Wummk7xpb68btUQhZdqlj0YGfsNpYTN0Nb2XhFOtee6DkTbQpJpL8Mido_spUbl9_g/exec"
+    nama: "SD YPPK Kali Wet",
+    url: "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec"
   }
   // , contoh: { nama: "SD Contoh", url: "https://script.google.com/macros/s/XXXX/exec" }
 };
