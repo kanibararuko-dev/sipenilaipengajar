@@ -4,12 +4,46 @@
  * Multi-Sekolah & Multi-Jenjang (SD-SMP-SMA)
  */
 
+// DAFTAR SEKOLAH. Satu sekolah = satu spreadsheet + satu deployment Apps Script.
+// Kode: huruf kecil/angka tanpa spasi. Link sekolah: ...?sekolah=kode
+// Jangan ubah kode "utama" dan jangan ganti kode yang sudah dipakai (draf nilai ikut kode).
+const DAFTAR_SEKOLAH = {
+  utama: {
+    nama: "SD YPPK Kali Wet",
+    url: "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec"
+  }
+  // , contoh: { nama: "SD Contoh", url: "https://script.google.com/macros/s/XXXX/exec" }
+};
+
+// Kode dari link; bila link tanpa kode, pakai kode terakhir di perangkat ini
+const SEKOLAH_AKTIF = (() => {
+  const ada = (k) => Object.prototype.hasOwnProperty.call(DAFTAR_SEKOLAH, k);
+  const dariLink = new URLSearchParams(location.search).get("sekolah");
+  let kode = "";
+  try {
+    kode = dariLink !== null ? dariLink.trim().toLowerCase() : (localStorage.getItem("sipenilai_sekolah") || "");
+    if (ada(kode)) localStorage.setItem("sipenilai_sekolah", kode);
+  } catch (e) {
+    kode = String(dariLink || "").trim().toLowerCase();
+  }
+  if (!kode) kode = "utama";
+  // Kode salah tidak boleh diam-diam masuk ke sekolah lain
+  return ada(kode)
+    ? { kode, dikenal: true, ...DAFTAR_SEKOLAH[kode] }
+    : { kode: "tidak_dikenal", dikenal: false, nama: "", url: "" };
+})();
+
+// Pemisah data di perangkat. Sekolah "utama" memakai kunci lama agar draf tidak hilang.
+const KUNCI_SEKOLAH = SEKOLAH_AKTIF.kode === "utama" ? "" : SEKOLAH_AKTIF.kode + "_";
+
 const APP_CONFIG = {
+  SEKOLAH: SEKOLAH_AKTIF,
+  KUNCI_SEKOLAH,
   // Versi aplikasi untuk penanda cache & UI
-  APP_VERSION: "2026.12.26-1",
+  APP_VERSION: "2026.12.27-sekolah",
 
   // URL Web App Google Apps Script hasil Deploy terbaru Anda
-  API_URL: "https://script.google.com/macros/s/AKfycbwE_oOEcshn_aEVGZT_6JkqocCqi5MtshMWwMv2jzaALoebWYvWGM_pjkISRFxd7mNi/exec",
+  API_URL: SEKOLAH_AKTIF.url,
 
   // Waktu tunggu request (ms) - dinaikkan agar tahan latensi cold-start Apps Script
   REQUEST_TIMEOUT: 60000,
@@ -26,8 +60,8 @@ const APP_CONFIG = {
 
   // Kunci penyimpanan lokal (localStorage)
   STORAGE_KEYS: {
-    SESSION: "sipenilai_session_v1",
-    CACHE_PREFIX: "sipenilai_cache_v1_"
+    SESSION: `sipenilai_${KUNCI_SEKOLAH}session_v1`,
+    CACHE_PREFIX: `sipenilai_${KUNCI_SEKOLAH}cache_v1_`
   },
 
   // Peran pengguna
