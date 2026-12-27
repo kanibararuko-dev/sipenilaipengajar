@@ -350,6 +350,12 @@
     .prosem-table .tanda span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
     .prosem-table .kosong { background: #eee; }
     #kalMingguBody select { padding: 5px 6px; min-width: 105px; }
+    .draf-bar { position: sticky; bottom: 0; z-index: 30; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: 13.5px; }
+    .draf-dialog { border: 1px solid var(--border); border-radius: 12px; padding: 18px; width: min(900px, 95vw); }
+    .draf-dialog .table-wrap { max-height: 55vh; margin: 10px 0; }
+    input.belum-simpan { border-color: var(--accent); background: var(--accent-soft); }
+    input.salah { border-color: var(--danger); background: var(--danger-soft); }
     .ttd-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -934,7 +940,7 @@
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <select id="filterAwalSiswa" style="width:auto; padding:7px 10px;"><option value="ALL">Semua Siswa</option></select>
                 <select id="filterAwalMapel" style="width:auto; padding:7px 10px;"><option value="ALL">Semua Mapel</option></select>
-                <button id="btnSaveAwal" class="btn btn-primary">Simpan Asesmen Awal</button>
+                <button id="btnSaveAwal" class="btn btn-primary">Periksa &amp; Simpan</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -959,7 +965,7 @@
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <select id="filterPhSiswa" style="width:auto; padding:7px 10px;"><option value="ALL">Semua Siswa</option></select>
                 <select id="filterPhMapel" style="width:auto; padding:7px 10px;"><option value="ALL">Semua Mapel</option></select>
-                <button id="btnSavePh" class="btn btn-primary">Simpan Penilaian Harian</button>
+                <button id="btnSavePh" class="btn btn-primary">Periksa &amp; Simpan</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -978,7 +984,11 @@
           <div class="card">
             <div class="card-head">
               <h2>3. Sumatif Tengah Semester (STS)</h2>
-              <button id="btnSaveSts" class="btn btn-primary">Simpan Nilai STS</button>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <select id="filterStsSiswa" style="width:auto; padding:7px 10px;"><option value="ALL">Semua Siswa</option></select>
+                <select id="filterStsMapel" style="width:auto; padding:7px 10px;"><option value="ALL">Semua Mapel</option></select>
+                <button id="btnSaveSts" class="btn btn-primary">Periksa &amp; Simpan</button>
+              </div>
             </div>
             <div class="table-wrap">
               <table>
@@ -994,7 +1004,11 @@
           <div class="card">
             <div class="card-head">
               <h2>4. Asesmen Akhir Semester (ASAS)</h2>
-              <button id="btnSaveAsas" class="btn btn-primary">Simpan Nilai ASAS</button>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <select id="filterAsasSiswa" style="width:auto; padding:7px 10px;"><option value="ALL">Semua Siswa</option></select>
+                <select id="filterAsasMapel" style="width:auto; padding:7px 10px;"><option value="ALL">Semua Mapel</option></select>
+                <button id="btnSaveAsas" class="btn btn-primary">Periksa &amp; Simpan</button>
+              </div>
             </div>
             <div class="table-wrap">
               <table>
@@ -1074,6 +1088,10 @@
             <div id="raporTtdBlock"></div>
           </div>
         </section>
+        <div id="drafBar" class="draf-bar hidden no-print">
+          <span id="drafInfo"></span>
+          <button type="button" id="drafBuka" class="btn btn-warn btn-sm">Periksa &amp; Simpan</button>
+        </div>
       </main>
     </div>
   </div>
@@ -1084,6 +1102,20 @@
     <button type="button" class="btn btn-primary" data-print="prosem1">PROSEM Semester 1</button>
     <button type="button" class="btn btn-primary" data-print="prosem2">PROSEM Semester 2</button>
     <button type="button" class="btn btn-outline" data-print="">Batal</button>
+  </dialog>
+  <dialog id="drafDialog" class="draf-dialog">
+    <strong>Periksa nilai sebelum disimpan ke Spreadsheet</strong>
+    <div class="muted">Nilai di daftar ini baru tersimpan di perangkat ini.</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Siswa</th><th>Jenis</th><th>Mapel / TP</th><th>Semester</th><th>Lama</th><th>Baru</th><th></th></tr></thead>
+        <tbody id="drafBody"></tbody>
+      </table>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+      <button type="button" id="drafTutup" class="btn btn-outline">Tutup</button>
+      <button type="button" id="drafSimpan" class="btn btn-primary">Simpan ke Spreadsheet</button>
+    </div>
   </dialog>
   <div id="printArea"></div>
 
@@ -1173,6 +1205,8 @@
         document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
         document.getElementById("tab-" + tabName)?.classList.remove("hidden");
         document.getElementById("sidebar").classList.remove("open");
+        // gambar ulang agar nilai yang baru diketik ikut tampil (dilewati jika ada centang TP belum disimpan)
+        if (currentUser && !hasUnsaved && ["dashboard", "asesmenAwal", "penilaianHarian", "sts", "asas", "rapor"].includes(tabName)) renderAll();
       }
 
       function getActiveSekolah() {
@@ -1479,6 +1513,116 @@
         wrap.innerHTML = peringatan + mapels.map(m => tabelProsem(rows.filter(p => p.mapel === m), semester, m)).join("") + KETERANGAN_PROSEM;
       }
 
+      // ===== Draf nilai: tersimpan di perangkat sampai dikirim ke Spreadsheet =====
+      const JENIS = { awal: "Asesmen Awal", ph: "Penilaian Harian", sts: "STS", asas: "ASAS" };
+      const drafKey = () => `sipenilai_draf_v1_${currentUser?.user_id || currentUser?.username || ""}`;
+      let draf = {};
+      let drafJenis = "";          // jenis yang sedang ditampilkan di jendela periksa ("" = semua)
+
+      function muatDraf() {
+        try { draf = JSON.parse(localStorage.getItem(drafKey()) || "{}"); } catch (e) { draf = {}; }
+      }
+      function tulisDraf() {
+        try { localStorage.setItem(drafKey(), JSON.stringify(draf)); }
+        catch (e) { toast("Draf tidak bisa disimpan di perangkat ini. Segera simpan ke Spreadsheet."); }
+      }
+      const daftarDraf = () => Object.entries(draf);
+      const fieldRef = (jenis) => (jenis === "awal" || jenis === "ph" ? "tp_id" : "mapel");
+
+      function nilaiTersimpan(d) {
+        const row = state.nilaiRows[d.jenis].find(r => String(r.siswa_id) === d.siswa && String(r[fieldRef(d.jenis)]) === d.ref &&
+          (!r.semester || String(r.semester).trim() === d.semester));
+        return row ? row.nilai : "";
+      }
+
+      function catatDraf(inp) {
+        const ctx = getCtx();
+        const jenis = ["awal", "ph", "sts", "asas"].find(j => inp.classList.contains(`inp-${j}`));
+        const ref = String(jenis === "awal" || jenis === "ph" ? inp.dataset.tp : inp.dataset.mapel);
+        const d = { jenis, school: ctx.school_id, semester: ctx.semester, siswa: String(inp.dataset.siswa), ref, mapel: inp.dataset.mapel };
+        const key = [jenis, d.school, d.semester, d.siswa, ref].join("|");
+        const n = Number(inp.value);
+        const salah = inp.validity.badInput || (inp.value !== "" && !(n >= 0 && n <= 100));
+        inp.classList.toggle("salah", salah);
+
+        const lama = nilaiTersimpan(d);
+        if (salah || inp.value === "" || (lama !== "" && Number(lama) === n)) delete draf[key];
+        else draf[key] = { ...d, nilai: n };
+        tulisDraf();
+        buildNilaiMaps();
+        tandaiDraf();
+      }
+
+      function tandaiDraf() {
+        const ctx = getCtx();
+        document.querySelectorAll(".inp-awal, .inp-ph, .inp-sts, .inp-asas").forEach(inp => {
+          const jenis = ["awal", "ph", "sts", "asas"].find(j => inp.classList.contains(`inp-${j}`));
+          const ref = jenis === "awal" || jenis === "ph" ? inp.dataset.tp : inp.dataset.mapel;
+          inp.classList.toggle("belum-simpan", Boolean(draf[[jenis, ctx.school_id, ctx.semester, inp.dataset.siswa, ref].join("|")]));
+        });
+        const n = daftarDraf().length;
+        document.getElementById("drafBar").classList.toggle("hidden", !n);
+        document.getElementById("drafInfo").textContent = `${n} nilai belum disimpan ke Spreadsheet.`;
+      }
+
+      function renderDraf() {
+        const rows = daftarDraf().filter(([, d]) => !drafJenis || d.jenis === drafJenis);
+        document.getElementById("drafBody").innerHTML = rows.map(([key, d]) => {
+          const siswa = state.siswa.find(x => String(x.siswa_id) === d.siswa);
+          const tp = state.bankMapel.find(t => String(t.id) === d.ref);
+          const lama = nilaiTersimpan(d);
+          return `<tr><td>${escapeHtml(siswa?.nama || d.siswa)}</td><td>${JENIS[d.jenis]}</td>
+            <td><strong>${escapeHtml(d.mapel)}</strong>${tp ? `<br/>${escapeHtml(tp.tp)}` : ""}</td><td>${escapeHtml(d.semester)}</td>
+            <td>${lama === "" ? "-" : escapeHtml(lama)}</td><td><strong>${d.nilai}</strong></td>
+            <td><button type="button" class="btn btn-outline btn-sm" data-batal="${escapeHtml(key)}">Batalkan</button></td></tr>`;
+        }).join("") || `<tr><td colspan="7" class="muted">Tidak ada nilai yang menunggu disimpan.</td></tr>`;
+        document.getElementById("drafSimpan").disabled = !rows.length;
+      }
+
+      function bukaDraf(jenis) {
+        drafJenis = jenis;
+        renderDraf();
+        document.getElementById("drafDialog").showModal();
+      }
+
+      async function simpanDraf() {
+        const tombol = document.getElementById("drafSimpan");
+        const kelompok = {};
+        daftarDraf().filter(([, d]) => !drafJenis || d.jenis === drafJenis)
+          .forEach(([key, d]) => (kelompok[[d.jenis, d.school, d.semester].join("|")] ||= []).push([key, { ...d }]));
+        const api = { awal: SipenilaiAPI.asesmenAwal, ph: SipenilaiAPI.penilaianHarian, sts: SipenilaiAPI.sts, asas: SipenilaiAPI.asas };
+        tombol.disabled = true;
+        tombol.textContent = "Menyimpan...";
+        let jumlah = 0;
+        try {
+          for (const isi of Object.values(kelompok)) {
+            const { jenis, school, semester } = isi[0][1];
+            const items = isi.map(([, d]) => ({ siswa_id: d.siswa, mapel: d.mapel, nilai: d.nilai,
+              ...(fieldRef(jenis) === "tp_id" ? { tp_id: d.ref } : {}) }));
+            await api[jenis].saveBatch({ school_id: school, semester, items });
+            // catat sebagai tersimpan, lalu hapus draf yang tidak diubah lagi selama proses
+            isi.forEach(([key, d]) => {
+              state.nilaiRows[jenis] = state.nilaiRows[jenis].filter(r => !(String(r.siswa_id) === d.siswa &&
+                String(r[fieldRef(jenis)]) === d.ref && String(r.semester).trim() === semester));
+              state.nilaiRows[jenis].push({ school_id: school, semester, siswa_id: d.siswa, [fieldRef(jenis)]: d.ref, nilai: d.nilai });
+              if (draf[key] && draf[key].nilai === d.nilai) delete draf[key];
+            });
+            tulisDraf();
+            jumlah += items.length;
+          }
+          document.getElementById("drafDialog").close();
+          toast(`${jumlah} nilai tersimpan ke Spreadsheet.`);
+          await loadAllData(true);
+        } catch (err) {
+          toast(`Gagal menyimpan: ${err.message}. Nilai yang belum terkirim tetap aman di perangkat ini.`);
+        } finally {
+          tombol.textContent = "Simpan ke Spreadsheet";
+          buildNilaiMaps();
+          renderAll();
+          renderDraf();
+        }
+      }
+
       function computeSelectedTpIdsForContext(ctx) {
         const matchingRows = state.dataMapelRows.filter(dm => {
           const matchJenjang = !dm.jenjang || norm(dm.jenjang) === norm(ctx.jenjang);
@@ -1511,6 +1655,11 @@
         state.nilaiPh = toMap(state.nilaiRows.ph, "tp_id");
         state.nilaiSts = toMap(state.nilaiRows.sts, "mapel");
         state.nilaiAsas = toMap(state.nilaiRows.asas, "mapel");
+        const school = getCtx().school_id;
+        const peta = { awal: state.nilaiAwal, ph: state.nilaiPh, sts: state.nilaiSts, asas: state.nilaiAsas };
+        daftarDraf().forEach(([, d]) => {
+          if (d.school === school && d.semester === semester) peta[d.jenis][`${d.siswa}_${d.ref}`] = d.nilai;
+        });
       }
 
       function chooseInitialContext() {
@@ -1585,6 +1734,7 @@
           : nilai >= APP_CONFIG.DEFAULT_KKTP ? "cukup menguasai dalam"
           : "perlu penguatan dalam";
         let isi = String(tp || "").replace(/^TP\s*\d+\s*[:.]\s*/i, "").replace(/\.+$/, "").trim();
+        isi = isi.replace(/^(peserta didik|siswa|murid)\s+(mampu|dapat|bisa)\s+/i, "");
         // hindari kalimat ganda seperti "menguasai Menguasai ..."
         if (/^menguasai\s+/i.test(isi)) isi = isi.replace(/^menguasai\s+/i, "");
         else if (/^me/i.test(isi)) isi = isi.charAt(0).toLowerCase() + isi.slice(1);
@@ -1990,10 +2140,18 @@
         const siswaOpts = `<option value="ALL">Semua Siswa</option>` + siswaList.map(s => `<option value="${escapeHtml(s.siswa_id)}">${escapeHtml(s.nama)}</option>`).join("");
         const mapelOpts = `<option value="ALL">Semua Mapel</option>` + mapelUnik.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
 
-        selAwalSiswa.innerHTML = siswaOpts; selAwalSiswa.value = prevAwalS || "ALL";
-        selAwalMapel.innerHTML = mapelOpts; selAwalMapel.value = prevAwalM || "ALL";
-        selPhSiswa.innerHTML = siswaOpts; selPhSiswa.value = prevPhS || "ALL";
-        selPhMapel.innerHTML = mapelOpts; selPhMapel.value = prevPhM || "ALL";
+        // pilihan yang tidak ada lagi (mis. ganti kelas) kembali ke "Semua"
+        const isiPilihan = (id, opts, prev) => {
+          const el = document.getElementById(id);
+          el.innerHTML = opts;
+          el.value = [...el.options].some(o => o.value === prev) ? prev : "ALL";
+        };
+        isiPilihan("filterAwalSiswa", siswaOpts, prevAwalS); isiPilihan("filterAwalMapel", mapelOpts, prevAwalM);
+        isiPilihan("filterPhSiswa", siswaOpts, prevPhS); isiPilihan("filterPhMapel", mapelOpts, prevPhM);
+        ["Sts", "Asas"].forEach(j => {
+          isiPilihan(`filter${j}Siswa`, siswaOpts, document.getElementById(`filter${j}Siswa`).value);
+          isiPilihan(`filter${j}Mapel`, mapelOpts, document.getElementById(`filter${j}Mapel`).value);
+        });
 
         const awalRows = [];
         siswaList.forEach(s => {
@@ -2054,23 +2212,18 @@
         });
         document.getElementById("phTableBody").innerHTML = phRows.join("") || `<tr><td colspan="7" class="muted">Belum ada TP yang disetujui untuk kelas dan semester ini.</td></tr>`;
 
-        const stsRows = [];
-        siswaList.forEach(s => {
-          mapelUnik.forEach(m => {
-            const val = state.nilaiSts[`${s.siswa_id}_${m}`] ?? "";
-            stsRows.push(`<tr><td>${escapeHtml(s.nama)}</td><td>${escapeHtml(m)}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-sts" data-siswa="${escapeHtml(s.siswa_id)}" data-mapel="${escapeHtml(m)}" value="${escapeHtml(val)}" /></td></tr>`);
+        [["sts", "Sts"], ["asas", "Asas"]].forEach(([jenis, J]) => {
+          const fs = document.getElementById(`filter${J}Siswa`).value;
+          const fm = document.getElementById(`filter${J}Mapel`).value;
+          const nilai = jenis === "sts" ? state.nilaiSts : state.nilaiAsas;
+          const rows = [];
+          siswaList.filter(x => fs === "ALL" || String(x.siswa_id) === fs).forEach(x => {
+            mapelUnik.filter(m => fm === "ALL" || m === fm).forEach(m => {
+              rows.push(`<tr><td>${escapeHtml(x.nama)}</td><td>${escapeHtml(m)}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-${jenis}" data-siswa="${escapeHtml(x.siswa_id)}" data-mapel="${escapeHtml(m)}" value="${escapeHtml(nilai[`${x.siswa_id}_${m}`] ?? "")}" /></td></tr>`);
+            });
           });
+          document.getElementById(`${jenis}TableBody`).innerHTML = rows.join("") || `<tr><td colspan="3" class="muted">Belum ada mapel aktif.</td></tr>`;
         });
-        document.getElementById("stsTableBody").innerHTML = stsRows.join("") || `<tr><td colspan="3" class="muted">Belum ada mapel aktif.</td></tr>`;
-
-        const asasRows = [];
-        siswaList.forEach(s => {
-          mapelUnik.forEach(m => {
-            const val = state.nilaiAsas[`${s.siswa_id}_${m}`] ?? "";
-            asasRows.push(`<tr><td>${escapeHtml(s.nama)}</td><td>${escapeHtml(m)}</td><td style="width:120px;"><input type="number" min="0" max="100" class="inp-asas" data-siswa="${escapeHtml(s.siswa_id)}" data-mapel="${escapeHtml(m)}" value="${escapeHtml(val)}" /></td></tr>`);
-          });
-        });
-        document.getElementById("asasTableBody").innerHTML = asasRows.join("") || `<tr><td colspan="3" class="muted">Belum ada mapel aktif.</td></tr>`;
 
         const raporSel = document.getElementById("raporSiswaSelect");
         const prevRaporSiswa = raporSel.value;
@@ -2114,7 +2267,8 @@
             const asasVal = angka(state.nilaiAsas[`${activeSiswa.siswa_id}_${m}`]);
             const kurang = [[avgPh, "Nilai Harian"], [stsVal, "STS"], [asasVal, "ASAS"]].filter(k => k[0] === "").map(k => k[1]);
             if (kurang.length) belumLengkap.push(`${m} (${kurang.join(", ")})`);
-            const serverRow = state.raporServer.find(r =>
+            const adaDraf = daftarDraf().some(([, d]) => d.school === ctx.school_id && d.semester === ctx.semester);
+            const serverRow = !adaDraf && state.raporServer.find(r =>
               String(r.siswa_id) === String(activeSiswa.siswa_id) && String(r.mapel) === String(m)
             );
             // Bobot 50/20/30; komponen yang belum diisi tidak dihitung sebagai 0
@@ -2146,6 +2300,12 @@
         const sementara = document.getElementById("raporSementara");
         sementara.textContent = belumLengkap.length ? `NILAI SEMENTARA. Belum diisi: ${belumLengkap.join("; ")}.` : "";
         sementara.classList.toggle("hidden", !belumLengkap.length);
+
+        if (activeSiswa && daftarDraf().some(([, d]) => d.school === ctx.school_id && d.semester === ctx.semester && d.siswa === String(activeSiswa.siswa_id))) {
+          sementara.textContent = `${sementara.textContent} Ada nilai yang belum disimpan ke Spreadsheet.`.trim();
+          sementara.classList.remove("hidden");
+        }
+        tandaiDraf();
 
         fillRaporTambahan(activeSiswa);
 
@@ -2263,6 +2423,7 @@
         document.getElementById("appShell").classList.remove("hidden");
         populateKelasOptions();
         applyRoleUI();
+        muatDraf();
 
         try {
           await loadAllData(true);
@@ -2517,7 +2678,7 @@
 
       ["input", "change"].forEach(type => {
         document.addEventListener(type, (e) => {
-          if (e.target.matches?.(".inp-awal, .inp-ph, .inp-sts, .inp-asas, .tp-check, .mapel-check, #chkSelectAllTp")) {
+          if (e.target.matches?.(".tp-check, .mapel-check, #chkSelectAllTp")) {
             hasUnsaved = true;
           }
         });
@@ -2540,6 +2701,7 @@
           document.getElementById("appShell").classList.remove("hidden");
           populateKelasOptions();
           applyRoleUI();
+          muatDraf();
           await loadAllData(true);
           toast(`Selamat datang, ${currentUser.name}`);
         } catch (err) {
@@ -2623,7 +2785,7 @@
         });
       });
 
-      ["filterProtaMapel", "chkAllRombelSiswa", "filterAwalSiswa", "filterAwalMapel", "filterPhSiswa", "filterPhMapel", "raporSiswaSelect"].forEach(id => {
+      ["filterProtaMapel", "chkAllRombelSiswa", "filterAwalSiswa", "filterAwalMapel", "filterPhSiswa", "filterPhMapel", "filterStsSiswa", "filterStsMapel", "filterAsasSiswa", "filterAsasMapel", "raporSiswaSelect"].forEach(id => {
         document.getElementById(id)?.addEventListener("change", renderAll);
       });
 
@@ -2766,100 +2928,29 @@
         }
       });
 
-      document.getElementById("btnSaveAwal").addEventListener("click", async () => {
-        const ctx = getCtx();
-        const items = [...document.querySelectorAll(".inp-awal")]
-          .filter(inp => inp.value !== "")
-          .map(inp => {
-            state.nilaiAwal[`${inp.dataset.siswa}_${inp.dataset.tp}`] = Number(inp.value);
-            return {
-              siswa_id: inp.dataset.siswa,
-              tp_id: inp.dataset.tp,
-              mapel: inp.dataset.mapel,
-              kktp: Number(inp.dataset.kktp || 70),
-              nilai: Number(inp.value)
-            };
-          });
-        try {
-          await SipenilaiAPI.asesmenAwal.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
-          hasUnsaved = false;
-          await loadAllData(true);
-          toast("Asesmen Awal tersimpan.");
-        } catch (err) {
-          toast("Gagal simpan Asesmen Awal: " + err.message);
-        }
+      [["btnSaveAwal", "awal"], ["btnSavePh", "ph"], ["btnSaveSts", "sts"], ["btnSaveAsas", "asas"]].forEach(([id, jenis]) => {
+        document.getElementById(id).addEventListener("click", () => bukaDraf(jenis));
       });
-
-      document.getElementById("btnSavePh").addEventListener("click", async () => {
-        const ctx = getCtx();
-        const items = [...document.querySelectorAll(".inp-ph")]
-          .filter(inp => inp.value !== "")
-          .map(inp => {
-            state.nilaiPh[`${inp.dataset.siswa}_${inp.dataset.tp}`] = Number(inp.value);
-            return {
-              siswa_id: inp.dataset.siswa,
-              tp_id: inp.dataset.tp,
-              mapel: inp.dataset.mapel,
-              nilai: Number(inp.value)
-            };
-          });
-        try {
-          await SipenilaiAPI.penilaianHarian.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
-          hasUnsaved = false;
-          await loadAllData(true);
-          toast("Penilaian Harian tersimpan.");
-        } catch (err) {
-          toast("Gagal simpan Penilaian Harian: " + err.message);
-        }
+      document.getElementById("drafBuka").addEventListener("click", () => bukaDraf(""));
+      document.getElementById("drafTutup").addEventListener("click", () => document.getElementById("drafDialog").close());
+      document.getElementById("drafSimpan").addEventListener("click", simpanDraf);
+      document.getElementById("drafBody").addEventListener("click", (e) => {
+        const key = e.target.dataset.batal;
+        if (!key) return;
+        delete draf[key];
+        tulisDraf();
+        buildNilaiMaps();
+        renderAll();
+        renderDraf();
       });
-
-      document.getElementById("btnSaveSts").addEventListener("click", async () => {
-        const ctx = getCtx();
-        const items = [...document.querySelectorAll(".inp-sts")]
-          .filter(inp => inp.value !== "")
-          .map(inp => {
-            state.nilaiSts[`${inp.dataset.siswa}_${inp.dataset.mapel}`] = Number(inp.value);
-            return {
-              siswa_id: inp.dataset.siswa,
-              mapel: inp.dataset.mapel,
-              nilai: Number(inp.value)
-            };
-          });
-        try {
-          await SipenilaiAPI.sts.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
-          hasUnsaved = false;
-          await loadAllData(true);
-          toast("Nilai STS tersimpan.");
-        } catch (err) {
-          toast("Gagal simpan STS: " + err.message);
-        }
-      });
-
-      document.getElementById("btnSaveAsas").addEventListener("click", async () => {
-        const ctx = getCtx();
-        const items = [...document.querySelectorAll(".inp-asas")]
-          .filter(inp => inp.value !== "")
-          .map(inp => {
-            state.nilaiAsas[`${inp.dataset.siswa}_${inp.dataset.mapel}`] = Number(inp.value);
-            return {
-              siswa_id: inp.dataset.siswa,
-              mapel: inp.dataset.mapel,
-              nilai: Number(inp.value)
-            };
-          });
-        try {
-          await SipenilaiAPI.asas.saveBatch({ school_id: ctx.school_id, semester: ctx.semester, items });
-          hasUnsaved = false;
-          await loadAllData(true);
-          toast("Nilai ASAS tersimpan.");
-        } catch (err) {
-          toast("Gagal simpan ASAS: " + err.message);
-        }
+      document.addEventListener("input", (e) => {
+        if (e.target.matches?.(".inp-awal, .inp-ph, .inp-sts, .inp-asas")) catatDraf(e.target);
       });
 
       document.getElementById("btnRecalcRapor").addEventListener("click", async () => {
         const ctx = getCtx();
         if (!ctx.school_id) return toast("Pilih sekolah terlebih dahulu.");
+        if (daftarDraf().length) return toast("Masih ada nilai belum disimpan. Klik Periksa & Simpan dulu.");
         const btn = document.getElementById("btnRecalcRapor");
         btn.disabled = true;
         try {
