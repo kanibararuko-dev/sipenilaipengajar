@@ -433,6 +433,27 @@
       #printArea table.prosem-table .materi { width: 48mm; }
       #printArea table.prosem-table .mapel { width: 30mm; }
     }
+
+    /* Tampilan elegan: hijau hutan, garis emas, judul berserif. Huruf bawaan agar tetap jalan tanpa internet. */
+    @media screen {
+      :root { --bg:#f6f7f5; --text:#14241d; --primary:#14563f; --primary-dark:#0c3b2c; --border:#dde4df; --emas:#b8943f; --radius:10px; --shadow:0 1px 2px rgba(12,59,44,.05), 0 10px 30px rgba(12,59,44,.06); }
+      h1, h2, .sidebar-title, .login-card h1 { font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif; letter-spacing:.2px; color: var(--primary-dark); }
+      .sidebar { background: var(--primary-dark); }
+      .sidebar .sidebar-title { color:#fff; font-size:22px; letter-spacing:2px; border-bottom:1px solid var(--emas); margin-bottom:8px; padding-bottom:10px; }
+      .nav-btn { border-radius:6px; border-left:3px solid transparent; transition: background .15s; }
+      .nav-btn.active { border-left-color: var(--emas); }
+      .topbar { border-bottom:1px solid var(--border); box-shadow:0 1px 8px rgba(12,59,44,.04); }
+      .card { border-top:3px solid var(--primary-dark); }
+      th { background:#eef2ef; color: var(--primary-dark); border-bottom:2px solid var(--emas); }
+      tbody tr:hover td { background:#fafbf8; }
+      .btn { border-radius:8px; }
+      input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible { outline:2px solid var(--emas); outline-offset:2px; }
+      .login-wrap { background: radial-gradient(circle at 30% 20%, #175c44, #0c3b2c 55%, #072a1f); }
+      .login-card { border-top:4px solid var(--emas); border-radius:12px; }
+    }
+    .catatan-kaki { text-align:center; font-size:12px; color:var(--muted); padding:18px 0 8px; letter-spacing:.5px; }
+    .panduan { max-width: 68ch; }
+    .panduan li { margin-bottom: 12px; }
   </style>
 </head>
 <body>
@@ -456,6 +477,7 @@
         </div>
         <button id="loginBtn" type="submit" class="btn btn-primary" style="width:100%;">Masuk</button>
       </form>
+      <div class="catatan-kaki">© 2026 @wilan1708</div>
     </div>
   </section>
 
@@ -487,6 +509,7 @@
       <button class="nav-btn" data-tab="sts">3. Nilai STS</button>
       <button class="nav-btn" data-tab="asas">4. Nilai ASAS</button>
       <button class="nav-btn" data-tab="rapor">5. Rapor &amp; Cetak</button>
+      <button class="nav-btn" data-tab="panduan">Panduan Guru</button>
 
       <div style="margin-top:auto; padding-top:14px;">
         <button id="logoutBtn" class="btn btn-outline btn-sm" style="width:100%;">Keluar</button>
@@ -955,6 +978,27 @@
           </div>
         </section>
 
+        <section id="tab-panduan" class="tab-panel hidden">
+          <div class="card">
+            <div class="card-head"><h2>Panduan Guru: dari awal sampai rapor</h2></div>
+            <div class="panduan">
+              <ol>
+                <li><b>Masuk dan cek pilihan di atas.</b> Login dengan akun Anda, lalu pastikan sekolah, jenjang, kelas, rombel, dan semester sudah benar. Juli–Desember adalah Ganjil, Januari–Juni adalah Genap.</li>
+                <li><b>Susun tujuan pembelajaran</b> di menu <b>CP → TP/ATP</b>. Isi CP, tulis TP, atur urutan dan JP, lalu klik <b>Ajukan</b>. Tunggu admin menyetujui. Jika dikembalikan, baca catatannya, perbaiki, dan ajukan lagi. Jika TP kelas Anda sudah ada, langkah ini dilewati.</li>
+                <li><b>Pilih TP yang diajarkan</b> di menu <b>Data_Mapel</b>. Nonaktifkan TP yang tidak dipakai.</li>
+                <li><b>Asesmen Awal.</b> Isi nilai tiap TP. Nilai di bawah 60 ditandai <b>DIPANTAU</b>. Tekan Enter untuk pindah ke kotak berikutnya.</li>
+                <li><b>Penilaian Harian.</b> Ketik nilai pertama di kotaknya. Untuk nilai tambahan atau remedial, klik <b>+ Nilai / Remedial</b>. Nilai TP adalah rata-ratanya; remedial menggantikan nilai yang diulang.</li>
+                <li><b>STS dan ASAS.</b> Pilih siswa dan mapel, lalu isi nilainya.</li>
+                <li><b>Simpan setiap selesai mengisi.</b> Klik <b>Periksa &amp; Simpan</b>, periksa daftarnya, lalu klik <b>Simpan ke Spreadsheet</b>. Selama bilah kuning masih muncul, nilai belum sampai ke admin.</li>
+                <li><b>Lengkapi rapor</b> di menu <b>Rapor &amp; Cetak</b>. Pilih siswa, isi kokurikuler, ekstrakurikuler, kehadiran, catatan wali kelas, dan tanggapan orang tua, lalu klik <b>Simpan Isian Rapor</b>.</li>
+                <li><b>Hitung dan cetak.</b> Klik <b>Hitung &amp; Simpan ke Sheet Rapor</b>, periksa nilainya, lalu <b>Cetak Rapor</b>. Nilai akhir = harian 50%, STS 20%, ASAS 30%. Rapor bertanda SEMENTARA berarti ada komponen yang belum diisi.</li>
+              </ol>
+              <p><b>Jika tidak ada internet:</b> login dulu saat ada sinyal dan jangan klik Keluar. Nilai tetap bisa diisi dan tersimpan di perangkat ini. Setelah ada sinyal, klik Periksa &amp; Simpan.</p>
+              <p><b>Prota dan Prosem</b> dicetak dari menu <b>Prota &amp; Prosem</b>.</p>
+            </div>
+          </div>
+        </section>
+
         <!-- 2. PENILAIAN HARIAN -->
         <section id="tab-penilaianHarian" class="tab-panel hidden">
           <div class="card">
@@ -1089,6 +1133,7 @@
             <div id="raporTtdBlock"></div>
           </div>
         </section>
+        <footer class="catatan-kaki no-print">SIPENILAI © 2026 @wilan1708</footer>
         <div id="drafBar" class="draf-bar hidden no-print">
           <span id="drafInfo"></span>
           <button type="button" id="drafBuka" class="btn btn-warn btn-sm">Periksa &amp; Simpan</button>
@@ -1121,6 +1166,14 @@
     <div style="display:flex; gap:8px; justify-content:flex-end;">
       <button type="button" id="rincianBatal" class="btn btn-outline">Batal</button>
       <button type="button" id="rincianSelesai" class="btn btn-primary">Selesai</button>
+    </div>
+  </dialog>
+  <dialog id="ingatDialog" class="draf-dialog" style="width:min(420px,95vw);">
+    <strong id="ingatTeks"></strong>
+    <p class="muted">Nilai baru terlihat oleh admin setelah disimpan ke Spreadsheet.</p>
+    <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+      <button type="button" id="ingatNanti" class="btn btn-outline">Nanti saja</button>
+      <button type="button" id="ingatSimpan" class="btn btn-primary">Periksa &amp; Simpan</button>
     </div>
   </dialog>
   <dialog id="drafDialog" class="draf-dialog">
@@ -1222,6 +1275,12 @@
       }
 
       function switchTab(tabName) {
+        const asal = document.querySelector(".nav-btn.active")?.dataset.tab;
+        const n = daftarDraf().length;
+        if (n && asal !== tabName && ["asesmenAwal", "penilaianHarian", "sts", "asas"].includes(asal)) {
+          document.getElementById("ingatTeks").textContent = `${n} nilai belum disimpan ke Spreadsheet.`;
+          document.getElementById("ingatDialog").showModal();
+        }
         document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
         document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
         document.getElementById("tab-" + tabName)?.classList.remove("hidden");
@@ -1238,6 +1297,7 @@
       function buildDashboardMenuShortcuts() {
         const isAdmin = currentUser?.role === APP_CONFIG.ROLES.ADMIN;
         const items = [
+          { tab: "panduan", title: "Panduan Guru", desc: "Dari menyusun TP sampai cetak rapor", admin: false },
           { tab: "sekolah", title: "Data Sekolah", desc: "Identitas, fase, TA & TTD", admin: false },
           { tab: "siswa", title: "Data Siswa & Rombel", desc: "Input & sinkron siswa", admin: false },
           { tab: "users", title: "Kelola Akun", desc: "Buat/ubah user & password", admin: true },
@@ -3141,6 +3201,11 @@
       });
       document.getElementById("rincianBatal").addEventListener("click", () => document.getElementById("rincianDialog").close());
       document.getElementById("rincianSelesai").addEventListener("click", selesaiRincian);
+      document.getElementById("ingatNanti").addEventListener("click", () => document.getElementById("ingatDialog").close());
+      document.getElementById("ingatSimpan").addEventListener("click", () => { document.getElementById("ingatDialog").close(); bukaDraf(""); });
+      window.addEventListener("beforeunload", (e) => {
+        if (currentUser && daftarDraf().length) { e.preventDefault(); e.returnValue = ""; }
+      });
       document.getElementById("drafBuka").addEventListener("click", () => bukaDraf(""));
       document.getElementById("drafTutup").addEventListener("click", () => document.getElementById("drafDialog").close());
       document.getElementById("drafSimpan").addEventListener("click", simpanDraf);
