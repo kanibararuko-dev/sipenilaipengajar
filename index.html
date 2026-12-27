@@ -523,6 +523,7 @@
 
       <main class="content">
         <!-- DASHBOARD -->
+        <div id="semesterAwas" class="tag-pantau hidden no-print" style="display:block; margin-bottom:12px;"></div>
         <section id="tab-dashboard" class="tab-panel">
           <div class="card">
             <div class="card-head">
@@ -1657,7 +1658,20 @@
         tandaiDraf();
       }
 
+      // Juli-Desember = Ganjil, Januari-Juni = Genap
+      function cekSemester() {
+        const kini = new Date().getMonth() >= 6 ? "Ganjil (1)" : "Genap (2)";
+        const pilih = document.getElementById("ctxSemester").value;
+        const el = document.getElementById("semesterAwas");
+        el.textContent = `Anda sedang membuka semester ${pilih}, padahal menurut tanggal hari ini sekarang semester ${kini}. Periksa sebelum mengisi nilai.`;
+        el.classList.toggle("hidden", pilih === kini);
+      }
+      document.getElementById("ctxSemester").addEventListener("change", cekSemester);
+
       function tandaiDraf() {
+        cekSemester();
+        // minta peramban agar draf dan data tanpa internet tidak dihapus otomatis
+        navigator.storage?.persist?.().catch(() => {});
         const ctx = getCtx();
         document.querySelectorAll(".inp-awal, .inp-ph, .inp-sts, .inp-asas").forEach(inp => {
           const jenis = ["awal", "ph", "sts", "asas"].find(j => inp.classList.contains(`inp-${j}`));
