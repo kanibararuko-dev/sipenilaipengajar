@@ -522,7 +522,7 @@
             <div class="card-head">
               <div>
                 <h2>Ringkasan Alur Kerja Sipenilai</h2>
-                <div class="muted">Sumber Tahun Ajaran, Fase, dan Semester berasal dari Data Sekolah aktif.</div>
+                <div class="muted">Tahun Ajaran dan Semester berasal dari Data Sekolah aktif. Fase mengikuti kelas.</div>
               </div>
               <span class="pill" id="ctxFasePill">Fase A</span>
             </div>
@@ -616,7 +616,7 @@
         <!-- DATA SEKOLAH -->
         <section id="tab-sekolah" class="tab-panel hidden">
           <div class="card">
-            <h2>Data Sekolah (Sumber Tahun Ajaran, Fase, Semester &amp; Pengesahan)</h2>
+            <h2>Data Sekolah (Sumber Tahun Ajaran, Semester &amp; Pengesahan)</h2>
             <form id="sekolahForm" class="grid-3">
               <input id="skId" type="hidden" />
               <div class="field"><label>Nama Sekolah</label><input id="skNama" required placeholder="SD YPK KALIWET" /></div>
@@ -644,10 +644,10 @@
 
               <div class="field"><label>Nama Kepala Sekolah</label><input id="skKepsek" placeholder="Stefanus Kamonggop, S.Pd" /></div>
               <div class="field"><label>NIP Kepala Sekolah</label><input id="skNipKepsek" placeholder="196812251993051001" /></div>
-              <div class="field"><label>Nama Wali Kelas</label><input id="skWali" placeholder="Diana Elce Woden, S.Pd" /></div>
+              <div class="field hidden"><label>Nama Wali Kelas</label><input id="skWali" placeholder="Diana Elce Woden, S.Pd" /></div>
 
-              <div class="field"><label>NIP Wali Kelas</label><input id="skNipWali" placeholder="198706082009092001" /></div>
-              <div class="field">
+              <div class="field hidden"><label>NIP Wali Kelas</label><input id="skNipWali" placeholder="198706082009092001" /></div>
+              <div class="field hidden">
                 <label>Fase</label>
                 <select id="skFase">
                   <option value="A">Fase A</option>
@@ -678,8 +678,8 @@
               <table>
                 <thead>
                   <tr>
-                    <th>ID</th><th>Nama Sekolah</th><th>NPSN/NSS</th><th>Jenjang/Fase</th>
-                    <th>Semester / TA</th><th>Kepsek &amp; Wali Kelas</th><th>Tempat Tgl Rapor</th><th>Aksi</th>
+                    <th>ID</th><th>Nama Sekolah</th><th>NPSN/NSS</th><th>Jenjang</th>
+                    <th>Semester / TA</th><th>Kepala Sekolah</th><th>Tempat Tgl Rapor</th><th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="sekolahTableBody"></tbody>
@@ -700,6 +700,12 @@
                 <input type="checkbox" id="chkAllRombelSiswa" /> Tampilkan semua kelas/rombel di sekolah
               </label>
             </div>
+
+            <form id="waliForm" class="grid-3 admin-only" style="border-bottom:1px solid var(--border); margin-bottom:14px;">
+              <div class="field"><label for="waliNama" id="waliJudul">Wali Kelas</label><input id="waliNama" placeholder="Nama wali kelas" /></div>
+              <div class="field"><label for="waliNip">NIP Wali Kelas</label><input id="waliNip" /></div>
+              <div class="field" style="justify-content:flex-end;"><button type="submit" class="btn btn-primary">Simpan Wali Kelas</button></div>
+            </form>
 
             <form id="siswaForm" class="grid-3">
               <div class="field"><label>NIS</label><input id="swNis" placeholder="2874" /></div>
@@ -1030,6 +1036,7 @@
                 <tbody id="raporTableBody"></tbody>
               </table>
             </div>
+            <div id="raporSementara" class="login-error hidden" style="margin-top:8px;"></div>
 
             <div class="section-banner">Nilai Kokurikuler</div>
             <div class="card" style="box-shadow:none; margin-bottom:12px; padding:12px 14px;">
@@ -1099,6 +1106,8 @@
         siswa: [],
         kalender: [],
         kalenderSemua: [],
+        rombel: [],
+        waliDraft: {},             // isian wali kelas yang belum disimpan
         kalDraft: {},              // tanda minggu yang belum disimpan
         prota: [],
         bankMapel: [],
@@ -1219,7 +1228,7 @@
         sel.value = cfg.kelas.includes(prev) ? prev : cfg.kelas[0];
 
         const sk = getActiveSekolah();
-        const fase = (sk && sk.fase) ? sk.fase : (cfg.fase[sel.value] || "A");
+        const fase = cfg.fase[sel.value] || "A";
         document.getElementById("ctxFasePill").textContent = `Fase ${fase}`;
         document.getElementById("ctxTahunPill").textContent = `TA ${(sk && sk.tahun_ajaran) || "2026/2027"}`;
       }
@@ -1244,7 +1253,6 @@
           if (sk.jenjang) document.getElementById("ctxJenjang").value = sk.jenjang;
           if (sk.semester) document.getElementById("ctxSemester").value = sk.semester;
           populateKelasOptions();
-          if (sk.fase) document.getElementById("ctxFasePill").textContent = `Fase ${sk.fase}`;
           if (sk.tahun_ajaran) document.getElementById("ctxTahunPill").textContent = `TA ${sk.tahun_ajaran}`;
         }
 
@@ -1290,14 +1298,37 @@
         document.getElementById("skTa").value = "2026/2027";
       }
 
+      // Wali kelas diambil per kelas & rombel, fase mengikuti kelas
+      function waliAktif(ctx) {
+        return state.rombel.find(r => normSchool(r.school_id) === ctx.school_id &&
+          String(r.kelas).trim() === ctx.kelas && norm(r.rombel) === norm(ctx.rombel)) || null;
+      }
+
+      function faseKelas(ctx) {
+        return APP_CONFIG.JENJANG[ctx.jenjang]?.fase[ctx.kelas] || "-";
+      }
+
+      function waliKey() { const c = getCtx(); return `${c.school_id}|${c.kelas}|${c.rombel}`; }
+
+      function renderWali() {
+        const ctx = getCtx();
+        const data = state.waliDraft[waliKey()] || waliAktif(ctx) || {};
+        document.getElementById("waliJudul").textContent = `Wali Kelas ${ctx.kelas} ${ctx.rombel}`;
+        document.getElementById("waliNama").value = data.wali_kelas || "";
+        document.getElementById("waliNip").value = data.nip_wali_kelas || "";
+      }
+
       function buildTtdHtml(sk, ctx, labelJabatanKanan) {
         const tempatTgl = (sk && sk.tempat_tanggal_rapor) || `Jayapura, ${new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })}`;
-        const waliNama = (sk && sk.wali_kelas) || "______________________";
-        const waliNip = (sk && sk.nip_wali_kelas) ? `NIP. ${sk.nip_wali_kelas}` : "";
+        const wali = waliAktif(ctx);
+        const waliNama = (wali && wali.wali_kelas) || "______________________";
+        const waliNip = (wali && wali.nip_wali_kelas) ? `NIP. ${wali.nip_wali_kelas}` : "";
+        const ingatkan = wali && wali.wali_kelas ? ""
+          : `<div class="login-error no-print">Wali kelas ${escapeHtml(ctx.kelas)} ${escapeHtml(ctx.rombel)} belum diisi. Admin mengisinya di menu Data Siswa &amp; Rombel.</div>`;
         const kepsekNama = (sk && sk.kepsek) || "______________________";
         const kepsekNip = (sk && sk.nip_kepsek) ? `NIP. ${sk.nip_kepsek}` : "";
 
-        return `
+        return `${ingatkan}
           <div class="ttd-grid">
             <div class="ttd-ortu">
               <div>&nbsp;<br/>Orang Tua / Wali Murid,</div>
@@ -1738,9 +1769,9 @@
                 <td>${escapeHtml(s.school_id)}</td>
                 <td><strong>${escapeHtml(s.nama)}</strong><div class="muted">${escapeHtml(s.alamat || "")} ${s.desa_kelurahan ? "• " + escapeHtml(s.desa_kelurahan) : ""} ${s.kab ? "• " + escapeHtml(s.kab) : ""}</div></td>
                 <td>NPSN: ${escapeHtml(s.npsn || "-")}<br/><span class="muted">NSS: ${escapeHtml(s.nss || "-")}</span></td>
-                <td>${escapeHtml(s.jenjang)} • Fase ${escapeHtml(s.fase || "-")}</td>
+                <td>${escapeHtml(s.jenjang)}</td>
                 <td>${escapeHtml(s.semester || "-")}<br/><span class="muted">TA ${escapeHtml(s.tahun_ajaran || "2026/2027")}</span></td>
-                <td>Kepsek: ${escapeHtml(s.kepsek || "-")}<br/><span class="muted">Wali: ${escapeHtml(s.wali_kelas || "-")}</span></td>
+                <td>${escapeHtml(s.kepsek || "-")}</td>
                 <td>${escapeHtml(s.tempat_tanggal_rapor || "-")}</td>
                 <td><button type="button" class="btn btn-outline btn-sm btn-edit-sk" data-id="${escapeHtml(s.school_id)}">Edit</button></td>
               </tr>
@@ -1910,6 +1941,7 @@
           : `<tr><td colspan="5" class="muted">Belum ada data PROTA.</td></tr>`;
 
         renderKalenderMinggu();
+        renderWali();
         const sem1 = protaFiltered.filter(p => String(p.semester).includes("Ganjil") || String(p.semester).includes("1"));
         renderProsem("prosem1Wrap", sem1, "Ganjil (1)", "Belum ada PROSEM Semester 1.");
 
@@ -2057,12 +2089,13 @@
           </div>
           <div>
             <div class="doc-meta-row"><span class="doc-meta-label">Kelas</span>: ${escapeHtml(ctx.kelas)} (${escapeHtml(ctx.rombel)})</div>
-            <div class="doc-meta-row"><span class="doc-meta-label">Fase</span>: ${escapeHtml(sk?.fase || "-")}</div>
+            <div class="doc-meta-row"><span class="doc-meta-label">Fase</span>: ${escapeHtml(faseKelas(ctx))}</div>
             <div class="doc-meta-row"><span class="doc-meta-label">Semester</span>: ${escapeHtml(ctx.semester)}</div>
             <div class="doc-meta-row"><span class="doc-meta-label">Tahun Pelajaran</span>: ${escapeHtml(sk?.tahun_ajaran || "2026/2027")}</div>
           </div>
         `;
 
+        const belumLengkap = [];
         if (!activeSiswa || !mapelUnik.length) {
           document.getElementById("raporTableBody").innerHTML = `<tr><td colspan="4" class="muted">Belum ada data siswa atau mapel aktif untuk rapor.</td></tr>`;
         } else {
@@ -2075,15 +2108,20 @@
               })
               .filter(Boolean);
 
-            const avgPh = scoredTp.length ? scoredTp.reduce((a, b) => a + b.nilai, 0) / scoredTp.length : 0;
-            const stsVal = Number(state.nilaiSts[`${activeSiswa.siswa_id}_${m}`] || 0);
-            const asasVal = Number(state.nilaiAsas[`${activeSiswa.siswa_id}_${m}`] || 0);
+            const angka = v => v === undefined || String(v).trim() === "" ? "" : Number(v);
+            const avgPh = scoredTp.length ? scoredTp.reduce((a, b) => a + b.nilai, 0) / scoredTp.length : "";
+            const stsVal = angka(state.nilaiSts[`${activeSiswa.siswa_id}_${m}`]);
+            const asasVal = angka(state.nilaiAsas[`${activeSiswa.siswa_id}_${m}`]);
+            const kurang = [[avgPh, "Nilai Harian"], [stsVal, "STS"], [asasVal, "ASAS"]].filter(k => k[0] === "").map(k => k[1]);
+            if (kurang.length) belumLengkap.push(`${m} (${kurang.join(", ")})`);
             const serverRow = state.raporServer.find(r =>
               String(r.siswa_id) === String(activeSiswa.siswa_id) && String(r.mapel) === String(m)
             );
-            const akhir = serverRow && serverRow.nilai_akhir !== undefined
-              ? Number(serverRow.nilai_akhir)
-              : Math.round(avgPh * 0.5 + stsVal * 0.2 + asasVal * 0.3);
+            // Bobot 50/20/30; komponen yang belum diisi tidak dihitung sebagai 0
+            const ada = [[avgPh, 5], [stsVal, 2], [asasVal, 3]].filter(k => k[0] !== "");
+            const lokal = ada.length ? Math.round(ada.reduce((a, k) => a + k[0] * k[1], 0) / ada.reduce((a, k) => a + k[1], 0)) : "";
+            const nilai = serverRow && serverRow.nilai_akhir !== undefined ? serverRow.nilai_akhir : lokal;
+            const akhir = nilai === "" ? "-" : Number(nilai);
 
             let capHtml = `<span class="muted">Belum ada nilai TP yang diinput.</span>`;
             if (scoredTp.length) {
@@ -2098,12 +2136,16 @@
               <tr>
                 <td>${idx + 1}</td>
                 <td><strong>${escapeHtml(m)}</strong></td>
-                <td style="text-align:center;"><strong>${akhir}</strong></td>
+                <td style="text-align:center;"><strong>${akhir}</strong>${kurang.length && akhir !== "-" ? "<br/><small>sementara</small>" : ""}</td>
                 <td>${capHtml}</td>
               </tr>
             `;
           }).join("");
         }
+
+        const sementara = document.getElementById("raporSementara");
+        sementara.textContent = belumLengkap.length ? `NILAI SEMENTARA. Belum diisi: ${belumLengkap.join("; ")}.` : "";
+        sementara.classList.toggle("hidden", !belumLengkap.length);
 
         fillRaporTambahan(activeSiswa);
 
@@ -2143,6 +2185,7 @@
           const activeCtx = getCtx();
           state.siswa = Array.isArray(boot.siswa) ? boot.siswa : [];
           state.kalender = Array.isArray(boot.kalender) ? boot.kalender : [];
+          state.rombel = Array.isArray(boot.rombel) ? boot.rombel : [];
           state.kalenderSemua = Array.isArray(boot.kalenderSemua) ? boot.kalenderSemua : [];
           const kalAktif = kalTersimpan(getCtx().semester);
           if (kalAktif?.ta && !state.kalDraft[kalKey()]) document.getElementById("kalTa").value = kalAktif.ta;
@@ -2682,6 +2725,26 @@
           toast("Kalender akademik tersimpan.");
         } catch (err) {
           toast("Gagal simpan kalender: " + err.message);
+        }
+      });
+
+      document.getElementById("waliForm").addEventListener("input", () => {
+        state.waliDraft[waliKey()] = { wali_kelas: document.getElementById("waliNama").value, nip_wali_kelas: document.getElementById("waliNip").value };
+      });
+      document.getElementById("waliForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const ctx = getCtx();
+        const key = waliKey();
+        if (!ctx.school_id) return toast("Tambahkan Data Sekolah terlebih dahulu.");
+        try {
+          await SipenilaiAPI.rombel.save({ rombel_id: waliAktif(ctx)?.rombel_id, school_id: ctx.school_id, jenjang: ctx.jenjang,
+            kelas: ctx.kelas, rombel: ctx.rombel, wali_kelas: document.getElementById("waliNama").value.trim(),
+            nip_wali_kelas: document.getElementById("waliNip").value.trim() });
+          delete state.waliDraft[key];
+          await loadAllData(true);
+          toast("Wali kelas tersimpan.");
+        } catch (err) {
+          toast("Gagal simpan wali kelas: " + err.message);
         }
       });
 
