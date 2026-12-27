@@ -1103,6 +1103,25 @@
     <button type="button" class="btn btn-primary" data-print="prosem2">PROSEM Semester 2</button>
     <button type="button" class="btn btn-outline" data-print="">Batal</button>
   </dialog>
+  <dialog id="rincianDialog" class="draf-dialog">
+    <strong id="rincianJudul"></strong>
+    <div class="muted" id="rincianTp"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tanggal</th><th>Nilai</th><th>Nilai Remedial</th><th></th></tr></thead>
+        <tbody id="rincianBody"></tbody>
+      </table>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+      <label>Nilai baru <input type="number" min="0" max="100" id="rincianBaru" /></label>
+      <label>Tanggal <input type="date" id="rincianTgl" /></label>
+    </div>
+    <div class="muted">Nilai TP = rata-rata. Remedial menggantikan nilai pada barisnya.</div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button type="button" id="rincianBatal" class="btn btn-outline">Batal</button>
+      <button type="button" id="rincianSelesai" class="btn btn-primary">Selesai</button>
+    </div>
+  </dialog>
   <dialog id="drafDialog" class="draf-dialog">
     <strong>Periksa nilai sebelum disimpan ke Spreadsheet</strong>
     <div class="muted">Nilai di daftar ini baru tersimpan di perangkat ini.</div>
@@ -1535,6 +1554,83 @@
         return row ? row.nilai : "";
       }
 
+      // ===== Beberapa nilai harian per TP =====
+      const rataRata = (a) => Math.round(a.reduce((s, e) => s + Number(e.n), 0) / a.length * 10) / 10;
+      const hariIni = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const barisTersimpan = (d) => state.nilaiRows[d.jenis].find(r => String(r.siswa_id) === d.siswa && String(r[fieldRef(d.jenis)]) === d.ref &&
+        (!r.semester || String(r.semester).trim() === d.semester));
+
+      function rincianTersimpan(d) {
+        const row = barisTersimpan(d);
+        if (!row) return [];
+        try {
+          const a = JSON.parse(row.rincian_json || "[]");
+          if (Array.isArray(a) && a.length) return a;
+        } catch (e) {}
+        // nilai lama (satu angka) menjadi nilai pertama
+        return row.nilai === "" ? [] : [{ t: String(row.updated_at || "").slice(0, 10), n: Number(row.nilai) }];
+      }
+
+      function drafPh(siswa, ref, mapel) {
+        const ctx = getCtx();
+        const d = { jenis: "ph", school: ctx.school_id, semester: ctx.semester, siswa: String(siswa), ref: String(ref), mapel };
+        const key = ["ph", d.school, d.semester, d.siswa, d.ref].join("|");
+        return { d, key, rincian: draf[key]?.rincian || rincianTersimpan(d) };
+      }
+
+      function catatRincian(d, key, rincian) {
+        if (!rincian.length || JSON.stringify(rincian) === JSON.stringify(rincianTersimpan(d))) delete draf[key];
+        else draf[key] = { ...d, rincian, nilai: rataRata(rincian), dasar: draf[key]?.dasar ?? String(barisTersimpan(d)?.rincian_json || "") };
+        tulisDraf();
+        buildNilaiMaps();
+        tandaiDraf();
+      }
+
+      const teksRincian = (a) => a.length > 1 || a[0]?.r ? a.map(e => e.r ? `${e.n} (remedial dari ${e.r.map(x => x.n).join(", ")})` : e.n).join("; ") : "";
+
+      let rincianBuka = null;
+      function bukaRincian(siswa, ref, mapel) {
+        rincianBuka = drafPh(siswa, ref, mapel);
+        const nama = state.siswa.find(x => String(x.siswa_id) === String(siswa))?.nama || siswa;
+        const tp = state.bankMapel.find(t => String(t.id) === String(ref))?.tp || "";
+        document.getElementById("rincianJudul").textContent = `${nama} - ${mapel}`;
+        document.getElementById("rincianTp").textContent = tp;
+        document.getElementById("rincianBody").innerHTML = rincianBuka.rincian.map((e, i) => `<tr data-i="${i}">
+          <td>${escapeHtml(e.t || "-")}</td>
+          <td><input type="number" min="0" max="100" class="rn-nilai" value="${escapeHtml(e.n)}" />${e.r ? `<div class="muted">Sebelumnya: ${escapeHtml(e.r.map(x => x.n).join(", "))}</div>` : ""}</td>
+          <td><input type="number" min="0" max="100" class="rn-remedial" placeholder="bila diulang" /></td>
+          <td><button type="button" class="btn btn-outline btn-sm rn-hapus">Hapus</button></td></tr>`).join("");
+        document.getElementById("rincianBaru").value = "";
+        document.getElementById("rincianTgl").value = hariIni();
+        document.getElementById("rincianDialog").showModal();
+      }
+
+      function selesaiRincian() {
+        const salah = [...document.querySelectorAll("#rincianDialog input[type=number]")]
+          .some(i => i.validity.badInput || (i.value !== "" && !(Number(i.value) >= 0 && Number(i.value) <= 100)));
+        if (salah) return toast("Nilai harus 0 sampai 100.");
+        const hasil = [];
+        document.querySelectorAll("#rincianBody tr").forEach(tr => {
+          if (tr.classList.contains("hidden")) return;
+          const e = { ...rincianBuka.rincian[tr.dataset.i] };
+          const n = tr.querySelector(".rn-nilai").value;
+          const ulang = tr.querySelector(".rn-remedial").value;
+          if (n !== "") e.n = Number(n);
+          if (ulang !== "") {
+            e.r = [...(e.r || []), { t: e.t, n: e.n }];
+            e.t = hariIni();
+            e.n = Number(ulang);
+          }
+          hasil.push(e);
+        });
+        const baru = document.getElementById("rincianBaru").value;
+        if (baru !== "") hasil.push({ t: document.getElementById("rincianTgl").value || hariIni(), n: Number(baru) });
+        if (!hasil.length && rincianTersimpan(rincianBuka.d).length) return toast("Sisakan minimal satu nilai.");
+        catatRincian(rincianBuka.d, rincianBuka.key, hasil);
+        document.getElementById("rincianDialog").close();
+        renderAll();
+      }
+
       function catatDraf(inp) {
         const ctx = getCtx();
         const jenis = ["awal", "ph", "sts", "asas"].find(j => inp.classList.contains(`inp-${j}`));
@@ -1544,6 +1640,13 @@
         const n = Number(inp.value);
         const salah = inp.validity.badInput || (inp.value !== "" && !(n >= 0 && n <= 100));
         inp.classList.toggle("salah", salah);
+
+        if (jenis === "ph") {
+          const x = drafPh(d.siswa, ref, d.mapel);
+          if (salah || inp.value === "") { delete draf[key]; tulisDraf(); buildNilaiMaps(); tandaiDraf(); return; }
+          const dulu = rincianTersimpan(d)[0];
+          return catatRincian(d, key, [dulu && Number(dulu.n) === n ? dulu : { ...(x.rincian[0] || { t: hariIni() }), n }]);
+        }
 
         const lama = nilaiTersimpan(d);
         if (salah || inp.value === "" || (lama !== "" && Number(lama) === n)) delete draf[key];
@@ -1573,7 +1676,7 @@
           const lama = nilaiTersimpan(d);
           return `<tr><td>${escapeHtml(siswa?.nama || d.siswa)}</td><td>${JENIS[d.jenis]}</td>
             <td><strong>${escapeHtml(d.mapel)}</strong>${tp ? `<br/>${escapeHtml(tp.tp)}` : ""}</td><td>${escapeHtml(d.semester)}</td>
-            <td>${lama === "" ? "-" : escapeHtml(lama)}</td><td><strong>${d.nilai}</strong></td>
+            <td>${lama === "" ? "-" : escapeHtml(lama)}</td><td><strong>${d.nilai}</strong>${d.rincian && teksRincian(d.rincian) ? `<div class="muted">${escapeHtml(teksRincian(d.rincian))}</div>` : ""}</td>
             <td><button type="button" class="btn btn-outline btn-sm" data-batal="${escapeHtml(key)}">Batalkan</button></td></tr>`;
         }).join("") || `<tr><td colspan="7" class="muted">Tidak ada nilai yang menunggu disimpan.</td></tr>`;
         document.getElementById("drafSimpan").disabled = !rows.length;
@@ -1598,14 +1701,16 @@
           for (const isi of Object.values(kelompok)) {
             const { jenis, school, semester } = isi[0][1];
             const items = isi.map(([, d]) => ({ siswa_id: d.siswa, mapel: d.mapel, nilai: d.nilai,
-              ...(fieldRef(jenis) === "tp_id" ? { tp_id: d.ref } : {}) }));
+              ...(fieldRef(jenis) === "tp_id" ? { tp_id: d.ref } : {}),
+              ...(d.rincian ? { rincian: d.rincian, dasar: d.dasar } : {}) }));
             await api[jenis].saveBatch({ school_id: school, semester, items });
             // catat sebagai tersimpan, lalu hapus draf yang tidak diubah lagi selama proses
             isi.forEach(([key, d]) => {
               state.nilaiRows[jenis] = state.nilaiRows[jenis].filter(r => !(String(r.siswa_id) === d.siswa &&
                 String(r[fieldRef(jenis)]) === d.ref && String(r.semester).trim() === semester));
-              state.nilaiRows[jenis].push({ school_id: school, semester, siswa_id: d.siswa, [fieldRef(jenis)]: d.ref, nilai: d.nilai });
-              if (draf[key] && draf[key].nilai === d.nilai) delete draf[key];
+              state.nilaiRows[jenis].push({ school_id: school, semester, siswa_id: d.siswa, [fieldRef(jenis)]: d.ref, nilai: d.nilai,
+                ...(d.rincian ? { rincian_json: JSON.stringify(d.rincian) } : {}) });
+              if (draf[key] && draf[key].nilai === d.nilai && JSON.stringify(draf[key].rincian) === JSON.stringify(d.rincian)) delete draf[key];
             });
             tulisDraf();
             jumlah += items.length;
@@ -2182,6 +2287,16 @@
         });
         document.getElementById("awalTableBody").innerHTML = awalRows.join("") || `<tr><td colspan="7" class="muted">Belum ada TP yang disetujui untuk kelas dan semester ini.</td></tr>`;
 
+        const selNilaiPh = (siswa, tp, val) => {
+          const { key, rincian } = drafPh(siswa, tp.id, tp.mapel);
+          const data = `data-siswa="${escapeHtml(siswa)}" data-tp="${escapeHtml(tp.id)}" data-mapel="${escapeHtml(tp.mapel)}"`;
+          const tombol = (teks) => `<button type="button" class="btn btn-outline btn-sm btn-rincian" ${data}>${teks}</button>`;
+          if (!teksRincian(rincian)) {
+            return `<input type="number" min="0" max="100" class="inp-ph" ${data} value="${escapeHtml(val)}" />${tombol("+ Nilai / Remedial")}`;
+          }
+          return `<strong>${escapeHtml(val)}</strong> <span class="muted">rata-rata${draf[key] ? " (belum disimpan)" : ""}</span>
+            <div class="muted">${escapeHtml(teksRincian(rincian))}</div>${tombol("Ubah / Tambah")}`;
+        };
         const phRows = [];
         siswaList.forEach(s => {
           if (selPhSiswa.value !== "ALL" && String(s.siswa_id) !== selPhSiswa.value) return;
@@ -2203,7 +2318,7 @@
                 <td><strong>${escapeHtml(tp.mapel)}</strong></td>
                 <td>${escapeHtml(tp.tp)}</td>
                 <td>${awalVal !== undefined && awalVal !== "" ? escapeHtml(awalVal) : "-"}</td>
-                <td style="width:110px;"><input type="number" min="0" max="100" class="inp-ph" data-siswa="${escapeHtml(s.siswa_id)}" data-tp="${escapeHtml(tp.id)}" data-mapel="${escapeHtml(tp.mapel)}" value="${escapeHtml(phVal)}" /></td>
+                <td style="width:150px;">${selNilaiPh(s.siswa_id, tp, phVal)}</td>
                 <td>${prog}</td>
                 <td class="desk" data-nama="${escapeHtml(s.nama)}" data-isi="${escapeHtml(tp.tp)}">${phVal === "" ? "-" : escapeHtml(deskripsiTp(s.nama, Number(phVal), tp.tp))}</td>
               </tr>
@@ -2984,6 +3099,15 @@
       [["btnSaveAwal", "awal"], ["btnSavePh", "ph"], ["btnSaveSts", "sts"], ["btnSaveAsas", "asas"]].forEach(([id, jenis]) => {
         document.getElementById(id).addEventListener("click", () => bukaDraf(jenis));
       });
+      document.getElementById("phTableBody").addEventListener("click", (e) => {
+        const b = e.target.closest(".btn-rincian");
+        if (b) bukaRincian(b.dataset.siswa, b.dataset.tp, b.dataset.mapel);
+      });
+      document.getElementById("rincianBody").addEventListener("click", (e) => {
+        if (e.target.matches(".rn-hapus")) e.target.closest("tr").classList.add("hidden");
+      });
+      document.getElementById("rincianBatal").addEventListener("click", () => document.getElementById("rincianDialog").close());
+      document.getElementById("rincianSelesai").addEventListener("click", selesaiRincian);
       document.getElementById("drafBuka").addEventListener("click", () => bukaDraf(""));
       document.getElementById("drafTutup").addEventListener("click", () => document.getElementById("drafDialog").close());
       document.getElementById("drafSimpan").addEventListener("click", simpanDraf);
