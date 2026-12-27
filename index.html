@@ -338,6 +338,7 @@
       margin: 14px 0 8px;
       font-size: 13.5px;
     }
+    .prosem-ket { font-size: 12px; margin: 8px 4px; break-inside: avoid; }
     .prosem-judul { font-weight: 700; margin: 10px 0 4px; }
     .prosem-table { font-size: 12px; }
     .prosem-table th, .prosem-table td { border: 1px solid #9db0a6; padding: 3px 4px; }
@@ -418,6 +419,7 @@
       #printArea .doc-meta-grid { grid-template-columns: 1fr 1fr; border: 0; background: none; padding: 0; }
       #printArea .grid-2 { grid-template-columns: 1fr 1fr; }
       #printArea .print-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+      #printArea .prosem-ket { font-size: 9px; margin: 5px 0 0; }
       #printArea table.prosem-table { font-size: 9px; }
       #printArea table.prosem-table th, #printArea table.prosem-table td { padding: 2px; }
       #printArea table.prosem-table .mg { width: 5.6mm; min-width: 0; }
@@ -761,6 +763,7 @@
                 </div>
               </div>
               <div class="muted" style="margin-bottom:8px;">Tandai tiap minggu untuk semester yang dipilih di bagian atas. Berlaku untuk semua kelas dan mapel pada PROSEM.</div>
+              <div class="muted" style="margin-bottom:8px;"><b>LS</b> = Libur Semester • <b>STS</b> = Sumatif Tengah Semester • <b>ASAS</b> = Asesmen Akhir Semester. <b>AH</b> (Asesmen Harian) tidak perlu ditandai: PROSEM menuliskannya otomatis di akhir tiap Bab.</div>
               <div class="table-wrap" style="margin-bottom:12px;">
                 <table>
                   <thead><tr><th>Bulan</th><th>Minggu 1</th><th>Minggu 2</th><th>Minggu 3</th><th>Minggu 4</th><th>Minggu 5</th></tr></thead>
@@ -1326,7 +1329,7 @@
       // ===== Kalender mingguan & PROSEM =====
       const BULAN = { "Ganjil (1)": [["7","Juli"],["8","Agustus"],["9","September"],["10","Oktober"],["11","November"],["12","Desember"]],
         "Genap (2)": [["1","Januari"],["2","Februari"],["3","Maret"],["4","April"],["5","Mei"],["6","Juni"]] };
-      const TANDA = [["E","Efektif"],["-","Tidak ada"],["LIBUR","Libur"],["LS","LS"],["AH","AH"],["STS","STS"],["ASAS","ASAS"]];
+      const TANDA = [["E","Efektif"],["-","Tidak ada"],["LIBUR","Libur"],["LS","LS (Libur Semester)"],["STS","STS (Tengah Semester)"],["ASAS","ASAS (Akhir Semester)"]];
 
       function kalTersimpan(semester) {
         const school = getCtx().school_id;
@@ -1359,6 +1362,13 @@
       function hitungEfektif() {
         document.getElementById("kalEfektif").value = Object.values(bacaKalenderMinggu()).flat().filter(v => v === "E").length;
       }
+
+      const KETERANGAN_PROSEM = `<div class="prosem-ket"><strong>Keterangan:</strong>
+        <div><b>LS</b> = Libur Semester</div>
+        <div><b>AH</b> = Asesmen Harian, dilakukan di akhir pembelajaran setiap Bab (tertulis otomatis pada minggu terakhir Bab)</div>
+        <div><b>STS</b> = Sumatif Tengah Semester</div>
+        <div><b>ASAS</b> = Asesmen Akhir Semester</div>
+        <div><b>LIBUR</b> = hari libur di luar libur semester &nbsp;•&nbsp; <b>Cadangan</b> = JP yang belum dipakai &nbsp;•&nbsp; Angka pada kolom minggu = jumlah JP</div></div>`;
 
       // JP dibagikan berurutan ke minggu efektif; sisa kapasitas menjadi Cadangan
       function tabelProsem(rows, semester, mapel) {
@@ -1407,7 +1417,10 @@
         const sel = (b, i) => minggu.map((k, m) => {
           if (khusus(k)) return i === 0 ? `<td class="mg tanda" rowspan="${b}"><span>${k}</span></td>` : "";
           const n = baris[i].isi?.[m];
-          return `<td class="mg${k === "-" ? " kosong" : ""}">${n || ""}</td>`;
+          // AH ditulis pada minggu terakhir TP penutup Bab
+          const row = baris[i];
+          const ah = n && row.bab && baris[i + 1]?.bab !== row.bab && row.isi.slice(m + 1).every(x => !x);
+          return `<td class="mg${k === "-" ? " kosong" : ""}">${n || ""}${ah ? "<br/><b>AH</b>" : ""}</td>`;
         }).join("");
 
         const badan = baris.map((r, i) => `<tr><td>${r.no || ""}</td>${selBab(i)}<td class="materi">${r.label}</td><td class="mg">${r.jp ?? ""}</td>${sel(baris.length, i)}<td></td></tr>`).join("");
@@ -1432,7 +1445,7 @@
         const peringatan = kalTersimpan(semester) ? ""
           : `<div class="login-error no-print">Minggu semester ini belum ditandai admin di Kalender Akademik, jadi JP belum dibagi ke minggu.</div>`;
         const mapels = [...new Set(rows.map(p => p.mapel))];
-        wrap.innerHTML = peringatan + mapels.map(m => tabelProsem(rows.filter(p => p.mapel === m), semester, m)).join("");
+        wrap.innerHTML = peringatan + mapels.map(m => tabelProsem(rows.filter(p => p.mapel === m), semester, m)).join("") + KETERANGAN_PROSEM;
       }
 
       function computeSelectedTpIdsForContext(ctx) {
