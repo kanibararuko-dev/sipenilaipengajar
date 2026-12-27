@@ -1195,7 +1195,7 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="config.js?v=20261226-5"></script>
+  <script src="config.js?v=20261227-2"></script>
   <script src="api.js?v=20261227-1"></script>
   <script>
     (() => {
@@ -1596,7 +1596,7 @@
 
       // ===== Draf nilai: tersimpan di perangkat sampai dikirim ke Spreadsheet =====
       const JENIS = { awal: "Asesmen Awal", ph: "Penilaian Harian", sts: "STS", asas: "ASAS" };
-      const drafKey = () => `sipenilai_draf_v1_${currentUser?.user_id || currentUser?.username || ""}`;
+      const drafKey = () => `sipenilai_${APP_CONFIG.KUNCI_SEKOLAH}draf_v1_${currentUser?.user_id || currentUser?.username || ""}`;
       let draf = {};
       let drafJenis = "";          // jenis yang sedang ditampilkan di jendela periksa ("" = semua)
 
@@ -2543,7 +2543,7 @@
       }
 
       // ===== Tanpa internet: salinan data terakhir di perangkat =====
-      const kunciPerangkat = (jenis) => `sipenilai_${jenis}_v1_${currentUser?.user_id || currentUser?.username || ""}`;
+      const kunciPerangkat = (jenis) => `sipenilai_${APP_CONFIG.KUNCI_SEKOLAH}${jenis}_v1_${currentUser?.user_id || currentUser?.username || ""}`;
 
       function simpanSalinan(boot) {
         try {
@@ -3254,6 +3254,14 @@
       });
       window.addEventListener("offline", () => { if (currentUser) tandaiOffline(); });
       // menyimpan berkas aplikasi di perangkat agar bisa dibuka tanpa internet
+      // nama sekolah di halaman masuk, supaya guru tahu linknya benar
+      if (APP_CONFIG.SEKOLAH.dikenal) {
+        document.querySelector("#loginView .brand-badge").textContent = `SIPENILAI • ${APP_CONFIG.SEKOLAH.nama}`;
+      } else {
+        const galat = document.getElementById("loginError");
+        galat.textContent = "Kode sekolah pada link tidak dikenal. Periksa link dari admin.";
+        galat.classList.remove("hidden");
+      }
       if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
       restoreSession();
